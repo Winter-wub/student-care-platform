@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use super::file::{self, Absent, FoundHeaders, Skipped};
+use super::file::{self, Absent, FoundHeaders, Ignored, Skipped};
 use super::preview::MAX_FILE_BYTES;
 use super::store::{self, Existing};
 use super::validate::{self, Problem, Valid};
@@ -25,6 +25,8 @@ pub(super) struct Read {
     pub(super) skipped: Vec<Skipped>,
     /// The may-be-empty columns a sheet leaves out (#154).
     pub(super) absent: Vec<Absent>,
+    /// The columns a sheet holds that the template does not know.
+    pub(super) ignored: Vec<Ignored>,
     /// The checked file, or every problem found (warnings included).
     pub(super) result: core::result::Result<Checked, Vec<Problem>>,
     /// The header rows of the sheets whose headers differ (#134).
@@ -44,6 +46,7 @@ pub(super) async fn read(
     let refused = |problems| Read {
         skipped: Vec::new(),
         absent: Vec::new(),
+        ignored: Vec::new(),
         result: Err(problems),
         headers: Vec::new(),
     };
@@ -65,9 +68,11 @@ pub(super) async fn read(
     let full = mode == "full";
     let skipped = rows.skipped;
     let absent = rows.absent;
+    let ignored = rows.ignored;
     let with = |result| Read {
         skipped: skipped.clone(),
         absent: absent.clone(),
+        ignored: ignored.clone(),
         result: with_examples(&examples, result),
         headers: Vec::new(),
     };

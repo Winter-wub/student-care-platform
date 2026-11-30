@@ -34,13 +34,14 @@ async fn refused(name: &str, bytes: &[u8]) -> (harpseal_testing::Harness, String
 }
 
 #[tokio::test]
-async fn a_header_mismatch_lists_missing_and_unexpected_headers() {
+async fn a_header_mismatch_lists_the_missing_headers_only() {
     let file = "รหัสนักศึกษา,ชื่อ,อีเมล,ภาษา,กลุ่ม,หลักสูตร,ชั้นปี,เกรดเฉลี่ย,หมายเหตุ\r\n\
                 68000001,นก,,,,MSC,1,,x\r\n";
     let (_, _, report) = refused("bad.csv", file.as_bytes()).await;
     assert!(report.contains("1,ชื่อ-สกุล,ไม่มีคอลัมน์นี้"), "{report}");
-    assert!(report.contains("1,ชื่อ,คอลัมน์นี้ไม่อยู่ในแม่แบบหรือซ้ำ"), "{report}");
-    assert!(report.contains("1,หมายเหตุ,"), "{report}");
+    // Unknown columns (`ชื่อ`, `หมายเหตุ`) are skipped, not problems.
+    assert!(!report.contains("1,ชื่อ,"), "{report}");
+    assert!(!report.contains("หมายเหตุ"), "{report}");
 }
 
 #[tokio::test]

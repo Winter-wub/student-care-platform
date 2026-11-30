@@ -53,19 +53,19 @@ fn semicolons_bom_crlf_and_empty_rows() {
 }
 
 #[test]
-fn headers_must_match_exactly() {
+fn a_required_header_must_match_exactly() {
     let c = test_config();
     let text = "รหัสนักศึกษา,ชื่อ,อีเมล,ภาษา,กลุ่ม,หลักสูตร,ชั้นปี,เกรดเฉลี่ย,หมายเหตุ\n";
     match parse(text.as_bytes(), "a.csv", &c.roster) {
         Err(FileError::Headers(sheets)) => {
             let HeaderMismatch {
                 missing,
-                unexpected,
+                repeated,
                 found,
                 ..
             } = &sheets[0];
             assert_eq!(*missing, vec!["ชื่อ-สกุล".to_string()]);
-            assert_eq!(*unexpected, vec!["ชื่อ".to_string(), "หมายเหตุ".into()]);
+            assert!(repeated.is_empty(), "unknown headers are no mismatch");
             // The row as found, in file order, for the page (#134).
             assert_eq!(found.len(), 9);
             assert_eq!(found[1], "ชื่อ");
@@ -77,8 +77,67 @@ fn headers_must_match_exactly() {
     let twice = "รหัสนักศึกษา,ชื่อ-สกุล,อีเมล,ภาษา,กลุ่ม,หลักสูตร,ชั้นปี,เกรดเฉลี่ย,อีเมล\n";
     assert!(matches!(
         parse(twice.as_bytes(), "a.csv", &c.roster),
-        Err(FileError::Headers(s)) if s[0].unexpected == vec!["อีเมล".to_string()]
+        Err(FileError::Headers(s)) if s[0].repeated == vec!["อีเมล".to_string()]
     ));
+    // A may-be-empty column held twice is as ambiguous as a required one.
+    let twice_optional = "รหัสนักศึกษา,ชื่อ-สกุล,กลุ่ม,กลุ่ม\n68010001,นก,A,B\n";
+    assert!(matches!(
+        parse(twice_optional.as_bytes(), "a.csv", &c.roster),
+        Err(FileError::Headers(s)) if s[0].repeated == vec!["กลุ่ม".to_string()]
+    ));
+}
+
+#[test]
+fn an_unknown_column_is_skipped_and_listed() {
+    let c = test_config();
+    let text = "รหัสนักศึกษา,ชื่อ-สกุล,หมายเหตุ,หลักสูตร,ชั้นปี\n\
+                68010001,นก ทะเล,ไม่เอาไปใช้,MSC,1\n";
+    let read = read(text.as_bytes(), "a.csv", &c.roster).unwrap();
+    assert_eq!(read.rows.len(), 1);
+    assert_eq!(read.rows[0].get("ชื่อ-สกุล"), Some("นก ทะเล"));
+    // Never read on: not in the row at all.
+    assert_eq!(read.rows[0].get("หมายเหตุ"), None);
+    assert!(read.rows[0].unheaded().is_empty());
+    assert_eq!(
+        read.ignored,
+        vec![Ignored {
+            sheet: String::new(),
+            columns: vec!["หมายเหตุ".into()],
+        }]
+    );
+}
+
+#[test]
+fn a_repeated_unknown_column_is_skipped_once_named() {
+    let c = test_config();
+    let text = "รหัสนักศึกษา,ชื่อ-สกุล,หมายเหตุ,หลักสูตร,ชั้นปี,หมายเหตุ\n\
+                68010001,นก ทะเล,ก,MSC,1,ข\n";
+    let read = read(text.as_bytes(), "a.csv", &c.roster).unwrap();
+    assert_eq!(read.rows.len(), 1);
+    // The second copy's cell is not "data in a column without a header".
+    assert!(read.rows[0].unheaded().is_empty());
+    assert_eq!(read.ignored[0].columns, vec!["หมายเหตุ".to_string()]);
+}
+
+#[test]
+fn data_under_no_header_still_counts_as_unheaded() {
+    let c = test_config();
+    let text = "รหัสนักศึกษา,ชื่อ-สกุล,หมายเหตุ,หลักสูตร,ชั้นปี\n\
+                68010001,นก ทะเล,x,MSC,1,stray\n";
+    let read = read(text.as_bytes(), "a.csv", &c.roster).unwrap();
+    assert_eq!(read.rows[0].unheaded(), ["F".to_string()]);
+}
+
+#[test]
+fn a_file_with_only_known_columns_ignores_nothing() {
+    let c = test_config();
+    let text = "รหัสนักศึกษา,ชื่อ-สกุล,หลักสูตร,ชั้นปี\n68010001,นก,MSC,1\n";
+    assert!(
+        read(text.as_bytes(), "a.csv", &c.roster)
+            .unwrap()
+            .ignored
+            .is_empty()
+    );
 }
 
 #[test]

@@ -19,7 +19,12 @@ use super::view::{BASE, IMPORT, View};
 /// about the header row, and the file's header rows were kept (or no row
 /// was found at all).
 pub(super) fn applies(f: &Failure) -> bool {
-    let header = |r: &str| matches!(r, "missing_header" | "unexpected_header" | "no_header_row");
+    let header = |r: &str| {
+        matches!(
+            r,
+            "missing_header" | "repeated_header" | "unexpected_header" | "no_header_row"
+        )
+    };
     !f.problems.is_empty()
         && f.problems.iter().all(|p| header(&p.reason))
         && (!f.headers.is_empty() || f.problems.iter().all(|p| p.reason == "no_header_row"))
@@ -110,9 +115,10 @@ pub(super) fn page(v: &View<'_>, imp: &Import, f: &Failure) -> Markup {
     }
 }
 
-/// One sheet's header row as found, each header marked as matching or
-/// unknown (a repeat counts as unknown, as the reader does), an unknown
-/// one with the expected header it is close to.
+/// One sheet's header row as found, each header marked as matching,
+/// repeated (a template column held twice: it blocks the file) or unknown
+/// (skipped, never read), an unknown one with the expected header it is
+/// close to.
 fn found(v: &View<'_>, sheet: &FoundHeaders, expected: &[&str], names: &[Names]) -> Markup {
     let title = if sheet.sheet.is_empty() {
         v.t("kernel.roster.headers_found")
@@ -124,18 +130,26 @@ fn found(v: &View<'_>, sheet: &FoundHeaders, expected: &[&str], names: &[Names])
     html! {
         h3 { (title) }
         ul class="list header-list" {
-            @for h in &sheet.found {
-                @let known = expected.contains(&h.as_str()) && seen.insert(h.as_str());
-                li data-header=(if known { "ok" } else { "unknown" }) {
+            @for h in sheet.found.iter().filter(|h| !h.is_empty()) {
+                @let template = expected.contains(&h.as_str());
+                @let first = seen.insert(h.as_str());
+                @let state = match (template, first) {
+                    (true, true) => "ok",
+                    (true, false) => "repeated",
+                    (false, _) => "unknown",
+                };
+                li data-header=(state) {
                     span class="name code-head" { (h) }
-                    @if known {
-                        span class="chip ok" { (v.t("kernel.roster.header_ok")) }
-                    } @else {
-                        span class="chip err" { (v.t("kernel.roster.header_unknown")) }
-                        @if let Some(n) = near(h, names, &sheet.found) {
-                            span class="hint" data-near=(n) {
-                                (v.t("kernel.roster.header_near")) " "
-                                span class="code-head" { (n) }
+                    @match state {
+                        "ok" => { span class="chip ok" { (v.t("kernel.roster.header_ok")) } }
+                        "repeated" => { span class="chip err" { (v.t("kernel.roster.header_repeated")) } }
+                        _ => {
+                            span class="chip quiet" { (v.t("kernel.roster.header_unknown")) }
+                            @if let Some(n) = near(h, names, &sheet.found) {
+                                span class="hint" data-near=(n) {
+                                    (v.t("kernel.roster.header_near")) " "
+                                    span class="code-head" { (n) }
+                                }
                             }
                         }
                     }

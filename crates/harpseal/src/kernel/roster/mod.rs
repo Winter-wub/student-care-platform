@@ -51,6 +51,7 @@ mod page_absent;
 mod page_changes;
 mod page_headers;
 mod page_help;
+mod page_ignored;
 mod page_import;
 mod page_list;
 mod page_preview;

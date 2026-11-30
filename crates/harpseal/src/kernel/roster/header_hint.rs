@@ -134,7 +134,22 @@ impl<'a> Hints<'a> {
         Self { names, headers }
     }
 
-    /// The expected header `p`'s unknown header is close to.
+    /// The unknown header of the file that is probably the column a
+    /// `missing_header` problem `p` names (a typo, a label, another case):
+    /// an unknown column is skipped, so this is how a report tells Staff
+    /// the column is there under another name.
+    pub(super) fn meant_by(&self, p: &Problem) -> Option<&str> {
+        let sheet = self.headers.iter().find(|s| s.sheet == p.sheet)?;
+        sheet
+            .found
+            .iter()
+            .filter(|h| !self.names.iter().any(|n| n.header == **h))
+            .find(|h| near(h, &self.names, &sheet.found) == Some(p.column.as_str()))
+            .map(String::as_str)
+    }
+
+    /// The expected header `p`'s unknown header is close to (a problem
+    /// stored before an unknown header was skipped).
     pub(super) fn near(&self, p: &Problem) -> Option<&str> {
         let present = self
             .headers

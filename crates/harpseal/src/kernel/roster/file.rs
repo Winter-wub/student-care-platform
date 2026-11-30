@@ -4,9 +4,12 @@
 //! (`.txt`, none) is refused, whatever it holds. In each non-empty sheet
 //! the header row is found among the first rows (title rows above it are
 //! skipped) and must hold the required `[roster]` columns exactly
-//! (trimmed); a sheet without them is refused by name. A column that may
-//! be empty may also be left out (#154): it is listed as [`Absent`], and
-//! the import keeps what each listed Student has stored in it. Totals and
+//! (trimmed); a sheet without them is refused by name, and so is one that
+//! holds a template column twice (which one is meant is unknown). A column
+//! that may be empty may also be left out (#154): it is listed as
+//! [`Absent`], and the import keeps what each listed Student has stored in
+//! it. A column the template does not know is skipped, never read on: it
+//! is listed as [`Ignored`] for a warning on the preview. Totals and
 //! notes rows below the data (the reader's footer rule, with the
 //! `integer` and `number` attribute columns as numeric) and hidden sheets
 //! are skipped and listed ([`Skipped`]) for the preview and the report;
@@ -16,11 +19,11 @@
 use serde::{Deserialize, Serialize};
 
 use crate::config::{AttributeType, RosterConfig};
-use crate::sheet::{HeaderError, Limits, SheetError, TableError, TableSpec, Workbook};
+use crate::sheet::{HeaderError, Limits, SheetError, TableError, TableSpec, Workbook, column_name};
 
 pub(crate) use crate::sheet::{Row, is_xlsx};
 #[cfg(test)]
-use {crate::sheet::column_name, crate::sheet::read::cell_text, calamine::Data};
+use {crate::sheet::read::cell_text, calamine::Data};
 
 /// Most data rows a file may hold, all sheets together.
 pub(crate) const MAX_ROWS: usize = 20_000;
@@ -60,7 +63,10 @@ pub(crate) struct HeaderMismatch {
     /// The header row, or the closest row to one.
     pub(crate) row: usize,
     pub(crate) missing: Vec<String>,
-    pub(crate) unexpected: Vec<String>,
+    /// Template columns the header row holds more than once: which one is
+    /// meant is unknown. (A column the template does not know is no
+    /// mismatch: it is skipped, see [`Ignored`].)
+    pub(crate) repeated: Vec<String>,
     /// A problem of the sheet as a whole, reported once instead of per
     /// column: `no_header_row` (no row holds any of the columns) or
     /// `only_footer` (the footer rule would skip every row under the
@@ -117,6 +123,18 @@ pub(crate) struct Read {
     pub(crate) skipped: Vec<Skipped>,
     /// The may-be-empty columns a sheet leaves out (#154).
     pub(crate) absent: Vec<Absent>,
+    /// The columns a sheet holds that the template does not know: not read.
+    pub(crate) ignored: Vec<Ignored>,
+}
+
+/// The columns one sheet holds that the template does not know, in file
+/// order, each named once. They are skipped: their values are never read
+/// on, so never stored. The preview says so.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Ignored {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) sheet: String,
+    pub(crate) columns: Vec<String>,
 }
 
 /// The may-be-empty columns one sheet leaves out (#154), in template
@@ -236,18 +254,34 @@ pub(crate) fn read(
         any = true;
         match s.table(&spec) {
             Ok(table) => {
-                let unexpected = unexpected(table.headers(), &expected);
-                if !unexpected.is_empty() {
+                let repeated = repeated(table.headers(), &expected);
+                if !repeated.is_empty() {
                     mismatches.push(HeaderMismatch {
                         sheet: s.name().to_string(),
                         row: table.header_row(),
                         missing: Vec::new(),
-                        unexpected,
+                        repeated,
                         whole: None,
                         found: table.headers().to_vec(),
                     });
                     continue;
                 }
+                let unknown = unknown(table.headers(), &expected);
+                if !unknown.is_empty() {
+                    out.ignored.push(Ignored {
+                        sheet: s.name().to_string(),
+                        columns: unknown,
+                    });
+                }
+                // The spreadsheet letters of every unknown column, a
+                // repeated one included (its later cells are "unheaded").
+                let letters: Vec<String> = table
+                    .headers()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, h)| !h.is_empty() && !expected.contains(h))
+                    .map(|(i, _)| column_name(i))
+                    .collect();
                 let gone: Vec<String> = expected
                     .iter()
                     .filter(|h| !table.headers().contains(h))
@@ -259,7 +293,10 @@ pub(crate) fn read(
                         columns: gone,
                     });
                 }
-                let (rows, footer) = table.into_parts();
+                let (mut rows, footer) = table.into_parts();
+                for r in &mut rows {
+                    r.retain_columns(|h| expected.iter().any(|e| e == h), &letters);
+                }
                 out.rows.extend(rows);
                 out.skipped.extend(footer.into_iter().map(|f| Skipped {
                     sheet: f.sheet,
@@ -276,7 +313,7 @@ pub(crate) fn read(
                 sheet: s.name().to_string(),
                 row: 0,
                 missing: Vec::new(),
-                unexpected: Vec::new(),
+                repeated: Vec::new(),
                 whole: Some("only_footer"),
                 found: Vec::new(),
             }),
@@ -306,18 +343,19 @@ fn sheet_error(e: SheetError) -> FileError {
     }
 }
 
-/// The closest row's mismatch (a repeated column is unexpected); when it
-/// holds none of the columns, one "no header row" problem for the sheet.
+/// The closest row's mismatch (what it lacks, and the template columns it
+/// repeats); when it holds none of the columns, one "no header row"
+/// problem for the sheet.
 fn not_found(e: HeaderError, expected: &[String], required: &[String]) -> HeaderMismatch {
     // No row holds a required column, nor one that may be left out.
     let no_header = e.missing.len() == required.len()
         && e.repeated.is_empty()
         && !e.headers.iter().any(|h| expected.contains(h));
     HeaderMismatch {
-        unexpected: if no_header {
+        repeated: if no_header {
             Vec::new()
         } else {
-            unexpected(&e.headers, expected)
+            repeated(&e.headers, expected)
         },
         missing: if no_header { Vec::new() } else { e.missing },
         // Nothing kept when no row holds any column (#134): the closest
@@ -334,15 +372,29 @@ fn not_found(e: HeaderError, expected: &[String], required: &[String]) -> Header
     }
 }
 
-/// Headers outside `expected`, or repeated.
-fn unexpected(header: &[String], expected: &[String]) -> Vec<String> {
+/// Template columns (`expected`) that `header` holds more than once, each
+/// named once, in file order.
+fn repeated(header: &[String], expected: &[String]) -> Vec<String> {
     let mut seen = std::collections::BTreeSet::new();
-    header
-        .iter()
-        .filter(|h| !h.is_empty())
-        .filter(|h| !expected.contains(h) || !seen.insert(h.as_str()))
-        .cloned()
-        .collect()
+    let mut out: Vec<String> = Vec::new();
+    for h in header.iter().filter(|h| expected.contains(h)) {
+        if !seen.insert(h.as_str()) && !out.contains(h) {
+            out.push(h.clone());
+        }
+    }
+    out
+}
+
+/// Headers outside `expected`, each named once, in file order. An empty
+/// header is none (its data is reported as having no header).
+fn unknown(header: &[String], expected: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for h in header {
+        if !h.is_empty() && !expected.contains(h) && !out.contains(h) {
+            out.push(h.clone());
+        }
+    }
+    out
 }
 
 /// The base name of an uploaded file, safe as a FileStore key segment:

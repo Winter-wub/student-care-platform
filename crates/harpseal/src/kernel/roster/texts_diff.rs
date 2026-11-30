@@ -91,8 +91,8 @@ pub(crate) const DEFAULTS: &[E] = th_en![
     ),
     (
         "kernel.roster.headers_help",
-        "คอลัมน์ที่ต้องมีค่าต้องมีหัวคอลัมน์ในไฟล์ สะกดให้ตรง เรียงลำดับใดก็ได้ ส่วนคอลัมน์ที่เว้นว่างได้จะไม่ใส่ก็ได้ แก้ไฟล์แล้วอัปโหลดใหม่ได้ที่ด้านล่างของหน้านี้",
-        "Each required column needs its header in the file, spelt exactly, in any order; a column that may be empty may be left out. Fix the file and upload it again at the bottom of this page"
+        "คอลัมน์ที่ต้องมีค่าต้องมีหัวคอลัมน์ในไฟล์ สะกดให้ตรง เรียงลำดับใดก็ได้ และห้ามซ้ำ ส่วนคอลัมน์ที่เว้นว่างได้จะไม่ใส่ก็ได้ คอลัมน์อื่นที่แม่แบบไม่มีใส่เพิ่มได้ ระบบจะข้ามไป แก้ไฟล์แล้วอัปโหลดใหม่ได้ที่ด้านล่างของหน้านี้",
+        "Each required column needs its header in the file, spelt exactly, in any order, and only once; a column that may be empty may be left out. Other columns the template does not have may stay: they are skipped. Fix the file and upload it again at the bottom of this page"
     ),
     (
         "kernel.roster.headers_found",
@@ -121,8 +121,13 @@ pub(crate) const DEFAULTS: &[E] = th_en![
     ),
     (
         "kernel.roster.header_unknown",
-        "ไม่รู้จักหรือซ้ำ",
-        "Unknown or repeated"
+        "ไม่รู้จัก (ข้ามไป ไม่นำเข้า)",
+        "Unknown (skipped, not imported)"
+    ),
+    (
+        "kernel.roster.header_repeated",
+        "ซ้ำ ระบุไม่ได้ว่าใช้คอลัมน์ไหน",
+        "Repeated: which one is meant is unknown"
     ),
     ("kernel.roster.header_ok", "ตรง", "Matches"),
     (

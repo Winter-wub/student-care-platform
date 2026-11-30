@@ -303,6 +303,14 @@ impl Row {
     pub fn unheaded(&self) -> &[String] {
         &self.unheaded
     }
+
+    /// Drops every cell whose header fails `keep`, and the `unheaded`
+    /// columns `ignored` names (the cells of an ignored column: its values
+    /// are never read on).
+    pub(crate) fn retain_columns(&mut self, keep: impl Fn(&str) -> bool, ignored: &[String]) {
+        self.cells.retain(|h, _| keep(h));
+        self.unheaded.retain(|c| !ignored.contains(c));
+    }
 }
 
 /// The spreadsheet name of 0-based column `i`: `A`, …, `Z`, `AA`, ….

@@ -85,7 +85,7 @@ fn header_problems(m: &HeaderMismatch) -> Vec<Problem> {
     m.missing
         .iter()
         .map(|h| at(h, "missing_header"))
-        .chain(m.unexpected.iter().map(|h| at(h, "unexpected_header")))
+        .chain(m.repeated.iter().map(|h| at(h, "repeated_header")))
         .collect()
 }
 

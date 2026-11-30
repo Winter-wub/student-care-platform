@@ -178,8 +178,8 @@ Menu key, an entry is no Menu entry's Action or a link no Mini App home link.
 
 `/admin/roster` imports the roster (`kernel.roster.view` to see imports,
 `kernel.roster.import` to upload). Upload a `.csv` (UTF-8, `,` or `;`; a
-`.txt` is refused) or `.xlsx` whose headers match `[roster]` exactly (the page
-lists them and offers `template.csv`: the headers and one fictional example row,
+`.txt` is refused) or `.xlsx` whose headers match `[roster]` exactly, each
+column once (the page lists them and offers `template.csv`: the headers and one fictional example row,
 #134; a file that still holds that row, its code, name and email together, is
 refused naming the row, checked before the rest so a code pattern that refuses
 the example's code still names it, with the file's other problems kept in the
@@ -203,10 +203,17 @@ empty, hold only `full` / `upsert` and include `default_mode`; without a
 `default_mode`, the form preselects `upsert` when listed, else the only mode; a bad value stops
 the Deployment from building). The preview and the import page name the mode.
 A file refused for its header row states it once and sets the columns found in
-the file (each marked as matching, or unknown or repeated) beside the columns
-expected (those every row must fill apart from those that may be empty, each
-marked as present or missing), with the template and an upload form on the same
-page (#134). A **blocking** problem refuses the
+the file (each marked as matching, repeated, or unknown and skipped) beside the
+columns expected (those every row must fill apart from those that may be empty,
+each marked as present or missing), with the template and an upload form on the
+same page (#134). **Header rule:** a column the template does not know (a column
+of notes, say) is allowed: the import skips it whole, never reads or stores its
+values, and the preview warns "ไม่ได้นำเข้าคอลัมน์ที่ระบบไม่รู้จัก: …" naming
+the column (and, in a workbook, the sheets that hold it); the warning does not
+block the import. A **required column missing**, or a template column (required
+or may-be-empty) **held twice** (which one is meant is unknown), still refuses
+the whole file. A column left out that may be empty is fine, as before (#154).
+Cells in a column with no header at all are still a problem (see below). A **blocking** problem refuses the
 whole file with a CSV report: an empty or malformed student id, a duplicate id in
 the file, a required value missing or off its type, list or range, an unreadable value,
 data in a column without a header, a hidden roster sheet in `full` mode. A
@@ -588,8 +595,9 @@ disclosure.
   Locale and audit labels, and the texts of the home, Backups and usage
   pages, are read from the catalog alone: change them in `[texts]`.
 - **Roster errors** say "ทั้งไฟล์" or "ทั้งชีต" for a problem with no row.
-  A header problem lists the headers the template expects, with a link to
-  the template.
+  A header problem (a required column missing, or a template column
+  repeated) lists the headers the template expects, with a link to the
+  template; unknown columns are marked as skipped there, not as problems.
 
 ## Help where the work is (#127)
 

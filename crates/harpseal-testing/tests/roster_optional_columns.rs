@@ -155,7 +155,10 @@ async fn a_header_close_to_an_expected_one_names_it() {
     );
     // The report says it too.
     let report = b.get(&format!("/admin/roster/{id}/report.csv")).await.body;
-    assert!(report.contains("(ใกล้เคียงกับ อีเมล)"), "{report}");
+    assert!(
+        report.contains("1,รหัสนักศึกษา,ไม่มีคอลัมน์นี้ (ในไฟล์มี รหัส นักศึกษา ซึ่งใกล้เคียง)"),
+        "{report}"
+    );
     assert_eq!(
         harpseal_testing::a11y::problems(&page),
         Vec::<String>::new()

@@ -76,6 +76,7 @@ pub(crate) async fn upload(
         sha256,
         skipped: read.skipped,
         absent: read.absent,
+        ignored: read.ignored,
         keep_file_until: now + KEEP_FILE_MS,
         ..Counts::default()
     };
