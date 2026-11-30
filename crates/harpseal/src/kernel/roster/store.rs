@@ -100,6 +100,10 @@ pub(crate) struct Counts {
     /// the preview says listed Students keep what is stored in them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) absent: Vec<super::file::Absent>,
+    /// The columns the file holds that the template does not know: not
+    /// imported, and said so on the preview.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) ignored: Vec<super::file::Ignored>,
     /// The warnings of a file that imports (#71), shown on the preview and
     /// in the report.
     #[serde(skip_serializing_if = "Warned::is_empty")]

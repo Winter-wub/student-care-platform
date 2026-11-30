@@ -70,13 +70,9 @@ fn a_header_with_a_wrong_column_names_its_sheet_and_row() {
     let e = parse(text.as_bytes(), "a.csv", &c.roster).unwrap_err();
     let problems = crate::kernel::roster::validate::file_problems(&e);
     let got: Vec<_> = problems.iter().map(at).collect();
-    assert_eq!(
-        got,
-        vec![
-            ("", 3, "ชื่อ-สกุล", "missing_header"),
-            ("", 3, "ชื่อ", "unexpected_header")
-        ]
-    );
+    // The wrong name is no problem of its own (an unknown column is
+    // skipped): the one column the file lacks is.
+    assert_eq!(got, vec![("", 3, "ชื่อ-สกุล", "missing_header")]);
 }
 
 #[test]
@@ -178,7 +174,7 @@ fn a_repeated_roster_header_is_reported_not_overwritten() {
     let problems = crate::kernel::roster::validate::file_problems(&e);
     assert_eq!(
         problems.iter().map(at).collect::<Vec<_>>(),
-        vec![("", 1, "อีเมล", "unexpected_header")]
+        vec![("", 1, "อีเมล", "repeated_header")]
     );
 }
 
@@ -250,4 +246,67 @@ fn a_hidden_tab_with_the_id_column_but_not_every_column_is_a_roster_sheet() {
     // A hidden sheet without the id column stays a plain hidden sheet.
     let lists = read(HIDDEN, "h.xlsx", &c.roster).unwrap();
     assert!(lists.skipped.iter().any(|s| s.reason == "hidden_sheet"));
+}
+
+/// A workbook of sheets `(name, rows)`, every cell text.
+fn workbook(sheets: &[(&str, &[&[&str]])]) -> Vec<u8> {
+    let mut book = rust_xlsxwriter::Workbook::new();
+    for (name, rows) in sheets {
+        let sheet = book.add_worksheet().set_name(*name).unwrap();
+        for (r, row) in rows.iter().enumerate() {
+            for (c, cell) in row.iter().enumerate() {
+                sheet.write_string(r as u32, c as u16, *cell).unwrap();
+            }
+        }
+    }
+    book.save_to_buffer().unwrap()
+}
+
+#[test]
+fn unknown_columns_are_listed_per_sheet_and_skipped() {
+    let c = test_config();
+    let head = ["รหัสนักศึกษา", "ชื่อ-สกุล", "หมายเหตุ", "หลักสูตร", "ชั้นปี"];
+    let plain = ["รหัสนักศึกษา", "ชื่อ-สกุล", "หลักสูตร", "ชั้นปี"];
+    let wide = ["รหัสนักศึกษา", "ชื่อ-สกุล", "หมายเหตุ", "หลักสูตร", "ชั้นปี", "ที่อยู่"];
+    let book = workbook(&[
+        ("ปี 1", &[&head, &["68010001", "นก", "x", "MSC", "1"]]),
+        ("ปี 2", &[&plain, &["67010001", "ปลา", "MSC", "2"]]),
+        ("ปี 3", &[&wide, &["66010001", "หอย", "y", "MSC", "3", "z"]]),
+    ]);
+    let read = read(&book, "a.xlsx", &c.roster).unwrap();
+    assert_eq!(read.rows.len(), 3);
+    assert!(read.rows.iter().all(|r| r.get("หมายเหตุ").is_none()));
+    assert_eq!(
+        read.ignored,
+        vec![
+            Ignored {
+                sheet: "ปี 1".into(),
+                columns: vec!["หมายเหตุ".into()]
+            },
+            Ignored {
+                sheet: "ปี 3".into(),
+                columns: vec!["หมายเหตุ".into(), "ที่อยู่".into()]
+            },
+        ],
+        "the sheet with no unknown column is not listed"
+    );
+    // The rest of the file validates as usual.
+    assert_eq!(validate(&read.rows, &c).unwrap().records.len(), 3);
+}
+
+#[test]
+fn one_sheet_missing_a_required_column_still_refuses_the_workbook() {
+    let c = test_config();
+    let head = ["รหัสนักศึกษา", "ชื่อ-สกุล", "หมายเหตุ", "หลักสูตร", "ชั้นปี"];
+    let short = ["รหัสนักศึกษา", "ชื่อ-สกุล", "หมายเหตุ", "หลักสูตร"];
+    let book = workbook(&[
+        ("ปี 1", &[&head, &["68010001", "นก", "x", "MSC", "1"]]),
+        ("ปี 2", &[&short, &["67010001", "ปลา", "x", "MSC"]]),
+    ]);
+    let e = read(&book, "a.xlsx", &c.roster).unwrap_err();
+    let problems = crate::kernel::roster::validate::file_problems(&e);
+    assert_eq!(
+        problems.iter().map(at).collect::<Vec<_>>(),
+        vec![("ปี 2", 1, "ชั้นปี", "missing_header")]
+    );
 }

@@ -97,7 +97,8 @@ max_attempts = 3
 resends_per_hour = 3
 lock_minutes = 30
 
-# How roster files map onto Students (#8). Headers must match exactly; the
+# How roster files map onto Students (#8). Headers must match exactly; a
+# column the file has beyond these is skipped (the preview says so). The
 # import page shows them and offers a template. `student.attributes`
 # follows the [roster.attributes] schema.
 #

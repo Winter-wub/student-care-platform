@@ -129,12 +129,12 @@ fn file_errors_become_reports() {
         sheet: String::new(),
         row: 1,
         missing: vec!["อีเมล".into()],
-        unexpected: vec!["หมายเหตุ".into()],
+        repeated: vec!["หมายเหตุ".into()],
         whole: None,
         found: Vec::new(),
     }]));
     assert_eq!(p[0], Problem::new(1, "อีเมล", "missing_header"));
-    assert_eq!(p[1], Problem::new(1, "หมายเหตุ", "unexpected_header"));
+    assert_eq!(p[1], Problem::new(1, "หมายเหตุ", "repeated_header"));
     assert_eq!(
         file_problems(&FileError::Unsupported),
         vec![Problem::new(0, "", "unsupported")]

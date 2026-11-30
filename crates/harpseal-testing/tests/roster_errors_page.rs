@@ -54,8 +54,10 @@ async fn a_header_mismatch_sets_the_found_headers_beside_the_expected_ones() {
     let mark = |state: &str, h: &str| {
         format!("data-header=\"{state}\"><span class=\"name code-head\">{h}</span>")
     };
-    // Found in the file: the wrong name is unknown, the others match.
+    // Found in the file: the wrong name is unknown (skipped, not a
+    // problem), the others match.
     assert!(card.contains(&mark("unknown", "ชื่อ")), "{card}");
+    assert!(card.contains("ไม่รู้จัก (ข้ามไป ไม่นำเข้า)"), "{card}");
     assert!(card.contains(&mark("ok", "รหัสนักศึกษา")), "{card}");
     // Expected: required and may-be-empty apart, the missing one marked.
     assert!(card.contains("คอลัมน์ที่ต้องมีค่าทุกแถว"), "{card}");

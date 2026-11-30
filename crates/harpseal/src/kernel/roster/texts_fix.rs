@@ -78,6 +78,12 @@ pub(crate) const DEFAULTS: &[E] = th_en![
         "Add this column to the header row, named as in the template"
     ),
     (
+        "kernel.roster.fix_repeated_header",
+        "ลบคอลัมน์ที่ซ้ำให้เหลือคอลัมน์เดียว หรือเปลี่ยนชื่อคอลัมน์ที่ไม่ใช้",
+        "Delete the repeated column so one is left, or rename the one that is not meant"
+    ),
+    // A report stored before an unknown header was skipped.
+    (
         "kernel.roster.fix_unexpected_header",
         "แก้ชื่อคอลัมน์ให้ตรงกับแม่แบบ หรือลบคอลัมน์ที่ซ้ำ",
         "Rename the column as in the template, or delete the repeated one"

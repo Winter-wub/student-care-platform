@@ -50,7 +50,13 @@ fn has_warnings(problems: &[Problem]) -> bool {
 
 /// Reasons that are about the header row: the page lists the headers the
 /// template expects under them (#125).
-const HEADER_REASONS: [&str; 3] = ["missing_header", "unexpected_header", "no_header_row"];
+const HEADER_REASONS: [&str; 4] = [
+    "missing_header",
+    "repeated_header",
+    // Only in a report stored before an unknown header was skipped.
+    "unexpected_header",
+    "no_header_row",
+];
 
 /// The row as Staff read it: a problem with the whole file or sheet has no
 /// row (stored as 0), so it says "ทั้งไฟล์" or "ทั้งชีต" rather than "แถว 0"
@@ -156,14 +162,21 @@ fn reason(v: &View<'_>, p: &Problem, hints: &Hints<'_>) -> String {
         Some(fits) => format!("{text}: {fits}"),
         None => text,
     };
-    // A header close to an expected one names it (#154).
-    let text = if p.reason == "unexpected_header" {
-        match hints.near(p) {
+    // A header close to an expected one names it (#154): for a column the
+    // file lacks, the unknown header that is probably it.
+    let text = match p.reason.as_str() {
+        "unexpected_header" => match hints.near(p) {
             Some(n) => format!("{text} ({} {n})", v.t("kernel.roster.header_near")),
             None => text,
-        }
-    } else {
-        text
+        },
+        "missing_header" => match hints.meant_by(p) {
+            Some(f) => format!(
+                "{text} ({})",
+                v.t("kernel.roster.header_meant").replace("{found}", f)
+            ),
+            None => text,
+        },
+        _ => text,
     };
     if p.count < 2 {
         return text;

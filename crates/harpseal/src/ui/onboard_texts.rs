@@ -31,12 +31,12 @@ pub(crate) const TEXTS: &[E] = &[
     E::new(
         "kernel.upload.rule_header_any",
         "th",
-        "แถวแรกเป็นหัวคอลัมน์ตามรายการด้านล่าง เรียงลำดับใดก็ได้",
+        "แถวแรกเป็นหัวคอลัมน์ตามรายการด้านล่าง เรียงลำดับใดก็ได้ มีคอลัมน์อื่นเพิ่มก็ได้ ระบบจะข้ามไปไม่นำเข้า",
     ),
     E::new(
         "kernel.upload.rule_header_any",
         "en",
-        "The first row holds the headers below, in any order",
+        "The first row holds the headers below, in any order; other columns may stay, they are skipped",
     ),
     E::new(
         "kernel.upload.rule_header",

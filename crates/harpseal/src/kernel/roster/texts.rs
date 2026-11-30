@@ -281,6 +281,12 @@ pub(crate) const DEFAULTS: &[E] = th_en![
         "Header missing"
     ),
     (
+        "kernel.roster.reason_repeated_header",
+        "หัวคอลัมน์นี้ซ้ำในไฟล์ ระบุไม่ได้ว่าใช้คอลัมน์ไหน",
+        "This header is repeated: which column is meant is unknown"
+    ),
+    // A report stored before an unknown header was skipped.
+    (
         "kernel.roster.reason_unexpected_header",
         "คอลัมน์นี้ไม่อยู่ในแม่แบบหรือซ้ำ",
         "Header not in the template, or repeated"

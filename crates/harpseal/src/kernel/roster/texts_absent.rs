@@ -1,5 +1,6 @@
 //! Texts of #154: the may-be-empty columns a file leaves out, the header
-//! an unknown one is close to, and the value a problem echoes.
+//! an unknown one is close to, and the value a problem echoes; and the
+//! columns the template does not know, which an import skips.
 
 use crate::manifest::CatalogEntry as E;
 
@@ -41,6 +42,26 @@ pub(crate) const DEFAULTS: &[E] = th_en![
         "Left out, which is fine"
     ),
     ("kernel.roster.header_near", "ใกล้เคียงกับ", "Close to"),
+    (
+        "kernel.roster.header_meant",
+        "ในไฟล์มี {found} ซึ่งใกล้เคียง",
+        "the file has {found}, which is close"
+    ),
+    (
+        "kernel.roster.ignored_line",
+        "ไม่ได้นำเข้าคอลัมน์ที่ระบบไม่รู้จัก: {columns}",
+        "Columns the system does not know were not imported: {columns}"
+    ),
+    (
+        "kernel.roster.ignored_help",
+        "ระบบข้ามคอลัมน์เหล่านี้ทั้งคอลัมน์ ไม่อ่านและไม่เก็บค่าในนั้น ส่วนที่เหลือของไฟล์นำเข้าตามปกติ ถ้าคอลัมน์ใดควรนำเข้า ให้แก้หัวคอลัมน์ให้ตรงกับแม่แบบแล้วอัปโหลดใหม่",
+        "These columns are skipped whole: their values are neither read nor stored. The rest of the file imports as usual. If one of them should be imported, rename its header as in the template and upload again"
+    ),
+    (
+        "kernel.roster.header_ignored",
+        "ไม่รู้จัก ข้ามคอลัมน์นี้",
+        "Unknown, so skipped"
+    ),
     ("kernel.roster.report_value", "ค่าในไฟล์:", "In the file:"),
     (
         "kernel.roster.report_value_column",
