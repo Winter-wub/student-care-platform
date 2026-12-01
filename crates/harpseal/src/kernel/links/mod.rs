@@ -22,7 +22,7 @@ mod revoke;
 pub use manual::manual_link;
 pub use revoke::revoke_by_staff;
 pub(crate) use revoke::{
-    live_links_of, live_links_of_students, notify_revoked, revoke_statements,
+    LinkInfo, live_links_of, live_links_of_students, notify_revoked, revoke_statements,
     staff_revoke_statements,
 };
 

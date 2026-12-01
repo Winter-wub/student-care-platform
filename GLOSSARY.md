@@ -24,7 +24,7 @@ _Avoid_: tenant, instance, site
 ### People
 
 **Student** (นักศึกษา):
-A person on the roster, identified by student ID. The only kind of person who talks to the bot. A Student is active while on the roster and left once a `full` roster import no longer lists them (a Deployment may allow `upsert` only, which never marks anyone left); a left Student keeps their records but loses every Link.
+A person on the roster, identified by student ID. The only kind of person who talks to the bot. A Student is active while on the roster and left once a `full` roster import no longer lists them (a Deployment may allow `upsert` only, which never marks anyone left); a left Student keeps their records but loses every Link. A Deployment may also list roster attribute values (`[roster] left_when`, e.g. พ้นสภาพ) that make a Student left when a roster import or Staff edit gives them one: the Links are revoked at once, and the Student registers again if the value later changes.
 _Avoid_: user, member, end user
 
 **Roster warning** (คำเตือนทะเบียน):

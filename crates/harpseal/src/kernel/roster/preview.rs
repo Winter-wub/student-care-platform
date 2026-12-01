@@ -16,6 +16,7 @@ use super::store::{self, BUSY, Counts, Existing, Failure, Import, Preview, Tally
 use super::validate::{Problem, Valid};
 use super::warnings;
 use crate::audit::{self, Actor, RequestCtx, Target};
+use crate::config::RosterConfig;
 use crate::deployment::Deployment;
 use crate::port_types::Statement;
 use crate::{Error, Result, Services};
@@ -91,7 +92,7 @@ pub(crate) async fn upload(
         headers: read.headers,
         full: mode == "full",
     };
-    let out = record(s, &row, counts, input, ctx).await;
+    let out = record(s, &row, counts, input, &config.roster, ctx).await;
     if !matches!(out, Ok(Uploaded::Previewed(..) | Uploaded::Refused(_)))
         && row_absent(s, &id).await
     {
@@ -129,6 +130,7 @@ async fn record(
     row: &NewRow<'_>,
     mut counts: Counts,
     input: Input,
+    roster: &RosterConfig,
     ctx: &RequestCtx,
 ) -> Result<Uploaded> {
     let full = input.full;
@@ -150,13 +152,14 @@ async fn record(
             return Ok(Uploaded::Refused(row.id.to_string()));
         }
     };
-    // Live Links matter only to those who will become left (#134).
-    let links = if full {
+    // Live Links matter only to those who will become left (#134): the ones
+    // a full file does not list, and the ones `left_when` makes left.
+    let links = if full || !roster.left_when.is_empty() {
         diff::live_links(s).await?
     } else {
         HashMap::new()
     };
-    let (preview, changes) = preview(&valid, &existing, full, &links);
+    let (preview, changes) = preview(roster, &valid, &existing, full, &links);
     counts.preview = preview;
     diff::store(s, row.id, &changes).await?;
     counts.warnings = Warned::new(valid.warnings.clone());
@@ -324,6 +327,7 @@ fn json_err(e: serde_json::Error) -> Error {
 /// Compares the file with the Students: the preview, and every change
 /// Student by Student (#134; `links`: live Links per Student id).
 pub(super) fn preview(
+    roster: &RosterConfig,
     valid: &Valid,
     existing: &HashMap<String, Existing>,
     full: bool,
@@ -333,6 +337,7 @@ pub(super) fn preview(
     let mut listed = HashSet::new();
     let mut changes = Vec::new();
     let mut no_email_absent = 0;
+    let mut dismissed_linked = 0;
     for rec in &valid.records {
         listed.insert(rec.code.as_str());
         let e = existing.get(&rec.code);
@@ -341,9 +346,15 @@ pub(super) fn preview(
         if rec.fields.email.is_none() && rec.keep.contains(&super::keep::Kept::Email) {
             no_email_absent += 1;
         }
-        let (t, m) = store::classify(e, rec);
+        let (t, m) = store::classify(roster, e, rec);
         tally.add(&t);
-        changes.extend(diff::change(e, rec, &t, &m));
+        let mut change = diff::change(e, rec, &t, &m);
+        if let (Some(c), Some(e), 1) = (change.as_mut(), e, t.dismissed) {
+            // The Links the import revokes with the status.
+            c.links = links.get(&e.id).copied().unwrap_or(0);
+            dismissed_linked += u64::from(c.links > 0);
+        }
+        changes.extend(change);
     }
     let active: Vec<_> = existing
         .iter()
@@ -380,6 +391,7 @@ pub(super) fn preview(
         left_names: Vec::new(),
         detailed: true,
         links_cut: leavers.iter().map(|c| c.links).sum(),
+        dismissed_linked,
     };
     changes.extend(leavers);
     (preview, changes)

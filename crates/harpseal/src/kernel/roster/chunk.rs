@@ -14,6 +14,9 @@ use serde_json::json;
 use super::service::{JOB_KIND, job_key, left_key};
 use super::store::{self, Existing, Import, Tally};
 use super::validate::Record;
+use crate::audit::{self, Actor, RequestCtx, Target};
+use crate::links::{self, LinkInfo};
+use crate::manifest::Job;
 use crate::module::JobContext;
 use crate::port_types::{Statement, Value};
 use crate::students::StudentFields;
@@ -25,8 +28,9 @@ pub(crate) const CHUNK: i64 = 500;
 const TAGS_PER_INSERT: usize = 30;
 
 /// Applies the chunk starting at `applied_rows`; `false` when another run
-/// applied it first.
-pub(super) async fn apply(cx: &JobContext, imp: &Import) -> Result<bool> {
+/// applied it first. A listed Student `[roster] left_when` makes left has
+/// every live Link revoked in the same batch ([`dismiss`]).
+pub(super) async fn apply(cx: &JobContext, job: &Job, imp: &Import) -> Result<bool> {
     let s = &cx.services;
     let records = super::rows::chunk(cx, imp, CHUNK as usize).await?;
     let to = imp.applied_rows + records.len() as i64;
@@ -44,12 +48,16 @@ pub(super) async fn apply(cx: &JobContext, imp: &Import) -> Result<bool> {
     let mut stmts = Vec::new();
     let mut tally = Tally::default();
     let mut tag_names = BTreeSet::new();
+    let mut dismissed = Vec::new();
     for rec in &records {
         let e = existing.get(&rec.code);
         // A column the file leaves out keeps what is stored (#154).
         let rec = &*super::keep::resolve(e, rec);
-        let (t, merge) = store::classify(e, rec);
+        let (t, merge) = store::classify(&cx.config.roster, e, rec);
         tally.add(&t);
+        if let (1, Some(e)) = (t.dismissed, e) {
+            dismissed.push(e.id.clone());
+        }
         match e {
             // Nothing to write but the mark that the import listed it.
             Some(e) if t.unchanged == 1 => stmts.push(
@@ -87,9 +95,125 @@ pub(super) async fn apply(cx: &JobContext, imp: &Import) -> Result<bool> {
         head.push(create_tags(s, group)?);
     }
     head.append(&mut stmts);
+    // The Links of the Students the file made left, after their upserts.
+    let revokes = dismiss(cx, job, imp, &gate, &dismissed, started, &mut head).await?;
     head.extend(next_step(cx, imp, &gate)?);
     let done = s.db.batch(head).await?;
-    Ok(done.first().map(|r| r.rows_affected) == Some(1))
+    let applied = done.first().map(|r| r.rows_affected) == Some(1);
+    if applied {
+        notify(cx, imp, &done, revokes).await?;
+    }
+    Ok(applied)
+}
+
+/// Revokes every live Link of the Students `ids`, which the chunk's
+/// upserts made left because their attributes match `[roster] left_when`,
+/// as marking them left by hand does. Per Student, a `student.status`
+/// audit row by the Job gates each Link's revoke (its own `link.revoke`
+/// row): it is written only if the Student is left now, so one whose
+/// status Staff set by hand meanwhile keeps everything. The statements go
+/// to `batch`; returns the Links, each with the index in `batch` of its
+/// update, to notify after the commit.
+async fn dismiss(
+    cx: &JobContext,
+    job: &Job,
+    imp: &Import,
+    gate: &Gate,
+    ids: &[String],
+    started: i64,
+    batch: &mut Vec<Statement>,
+) -> Result<Vec<(usize, LinkInfo)>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let s = &cx.services;
+    let mut live = links::live_links_of_students(s, ids, &cx.config.default_locale).await?;
+    let (actor, ctx, batch_start) = (
+        Actor::Job(job.id.clone()),
+        RequestCtx::default(),
+        s.now_ms(),
+    );
+    let mut revokes = Vec::new();
+    for id in ids {
+        let cond = gate.bind(
+            Statement::new(format!(
+                "EXISTS (SELECT 1 FROM student WHERE id = ? AND status = 'left' \
+                 AND roster_imported_at = ?) AND {}",
+                Gate::SQL
+            ))
+            .bind(id.as_str())
+            .bind(started),
+        );
+        let (audit_row, row_id) = audit::entry_if(
+            s,
+            &actor,
+            "student.status",
+            Some(&Target::new("student", id.as_str())),
+            Some(serde_json::json!({ "status": "active" })),
+            Some(serde_json::json!({
+                "status": "left",
+                "roster_import": imp.id,
+                "left_when": cx.config.roster.left_when,
+            })),
+            &ctx,
+            cond,
+        )?;
+        batch.push(audit_row);
+        for (_, link) in live.extract_if(.., |(sid, _)| sid == id) {
+            let more = links::staff_revoke_statements(s, &link, &actor, &ctx, Some(&row_id))?;
+            revokes.push((batch.len() + 1, link));
+            batch.extend(more);
+        }
+    }
+    if !revokes.is_empty() {
+        let written = format!(
+            "(SELECT count(*) FROM audit_log WHERE at >= {batch_start} AND action = 'link.revoke' \
+             AND actor_kind = 'job' AND actor_id = ?)"
+        );
+        batch.push(
+            gate.bind(
+                Statement::new(format!(
+                    "UPDATE roster_import SET counts = json_set(counts, '$.links_revoked', \
+                 COALESCE(json_extract(counts, '$.links_revoked'), 0) + {written}) \
+                 WHERE id = ? AND {}",
+                    Gate::SQL
+                ))
+                .bind(job.id.as_str())
+                .bind(imp.id.as_str()),
+            ),
+        );
+    }
+    Ok(revokes)
+}
+
+/// After the commit: tells each account whose Link the chunk revoked; a
+/// notice that fails is counted in `notices_failed`, never an error.
+async fn notify(
+    cx: &JobContext,
+    imp: &Import,
+    done: &[crate::port_types::ExecResult],
+    revokes: Vec<(usize, LinkInfo)>,
+) -> Result<()> {
+    let mut failed = 0i64;
+    for (i, link) in revokes {
+        // The chunk's own statements come first, so the index is in `done`.
+        if done.get(i).map_or(0, |r| r.rows_affected) == 0 {
+            continue;
+        }
+        if !matches!(links::notify_revoked(&cx.deployment, link).await, Ok(true)) {
+            failed += 1;
+        }
+    }
+    if failed > 0 {
+        let add = Statement::new(
+            "UPDATE roster_import SET counts = json_set(counts, '$.notices_failed', \
+             COALESCE(json_extract(counts, '$.notices_failed'), 0) + ?) WHERE id = ?",
+        )
+        .bind(failed)
+        .bind(imp.id.as_str());
+        cx.services.db.execute(add).await?;
+    }
+    Ok(())
 }
 
 /// What follows the chunk ending at `gate.applied`, in its batch.

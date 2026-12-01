@@ -20,6 +20,21 @@ pub(crate) const DEFAULTS: &[E] = th_en![
         "{n} chat Links cut"
     ),
     (
+        "kernel.roster.dismissed_unlink",
+        "จะยกเลิกการผูกบัญชีแชท: {n} คน{when}",
+        "Chat accounts to unlink: {n} Students{when}"
+    ),
+    (
+        "kernel.roster.dismissed_unlinked",
+        "จะพ้นสภาพตามสถานะในไฟล์ {n} คน{when} ไม่มีบัญชีแชทที่ผูกอยู่ให้ยกเลิก",
+        "Students left by the file's status: {n}{when}, none has a chat account linked"
+    ),
+    (
+        "kernel.roster.dismissed",
+        "พ้นสภาพตามสถานะในไฟล์",
+        "Left by the file's status"
+    ),
+    (
         "kernel.roster.no_leaving_upsert",
         "แบบเพิ่ม/แก้ไขไม่ทำให้ใครพ้นสภาพ",
         "Add/update makes no one left"

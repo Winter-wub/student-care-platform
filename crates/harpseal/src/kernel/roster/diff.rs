@@ -129,7 +129,8 @@ pub(crate) struct Change {
     /// The fields that change (none for `new` and `leaving`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) fields: Vec<FieldChange>,
-    /// Live chat Links the import revokes (`leaving` only).
+    /// Live chat Links the import revokes: a `leaving` Student's, and an
+    /// `updated` Student's whom `left_when` makes left.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub(crate) links: u64,
 }

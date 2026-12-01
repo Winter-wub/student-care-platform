@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 use super::validate::{Problem, Record};
+use crate::config::RosterConfig;
 use crate::message::Locale;
 use crate::port_types::{Rows, Statement, Value};
 use crate::students::{Merge, StudentFields, merge_import};
@@ -24,6 +25,9 @@ pub(crate) struct Tally {
     pub(crate) unchanged: u64,
     /// Left Students listed again (they become active).
     pub(crate) returning: u64,
+    /// Active Students the file makes left by `[roster] left_when` (also
+    /// counted in `updated`): their Links are revoked.
+    pub(crate) dismissed: u64,
     /// Fields of listed Students kept because Staff edited them by hand
     /// (`Merge::skipped`). Fields, not Students: the preview and the
     /// result count the same thing.
@@ -36,6 +40,7 @@ impl Tally {
         self.updated += other.updated;
         self.unchanged += other.unchanged;
         self.returning += other.returning;
+        self.dismissed += other.dismissed;
         self.skipped_by_override += other.skipped_by_override;
     }
 }
@@ -71,6 +76,9 @@ pub(crate) struct Preview {
     pub(crate) detailed: bool,
     /// Live chat Links of everyone who will become left.
     pub(crate) links_cut: u64,
+    /// Students `[roster] left_when` makes left (`tally.dismissed`) who
+    /// have a live chat Link, which the import revokes.
+    pub(crate) dismissed_linked: u64,
 }
 
 impl Preview {
@@ -339,13 +347,29 @@ fn collect(students: &Rows, tags: &Rows) -> HashMap<String, Existing> {
 
 /// What a row does to its Student: the kind it counts as, the merged
 /// fields and the fields an override kept.
-pub(crate) fn classify(existing: Option<&Existing>, rec: &Record) -> (Tally, Merge) {
+///
+/// A Student whose attributes match `[roster] left_when` is left, unless
+/// Staff set their status by hand. One who was active counts in
+/// `dismissed` (and `updated`); one already left stays left, not
+/// `returning`.
+pub(crate) fn classify(
+    roster: &RosterConfig,
+    existing: Option<&Existing>,
+    rec: &Record,
+) -> (Tally, Merge) {
     let mut t = Tally::default();
     let Some(e) = existing else {
         t.new = 1;
-        return (t, merge_import(&rec.fields, &rec.fields, &[]));
+        let mut m = merge_import(&rec.fields, &rec.fields, &[]);
+        if roster.left_for(&m.fields.attributes) {
+            m.fields.status = "left".into();
+        }
+        return (t, m);
     };
-    let m = merge_import(&e.fields, &rec.fields, &e.overrides);
+    let mut m = merge_import(&e.fields, &rec.fields, &e.overrides);
+    if !status_held(e) && roster.left_for(&m.fields.attributes) {
+        m.fields.status = "left".into();
+    }
     let mut tags = rec.tags.clone();
     tags.sort();
     t.skipped_by_override = m.skipped.len() as u64;
@@ -355,6 +379,7 @@ pub(crate) fn classify(existing: Option<&Existing>, rec: &Record) -> (Tally, Mer
         t.unchanged = 1;
     } else {
         t.updated = 1;
+        t.dismissed = u64::from(e.fields.status == "active" && m.fields.status == "left");
     }
     (t, m)
 }

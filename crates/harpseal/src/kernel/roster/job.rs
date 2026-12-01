@@ -98,7 +98,7 @@ async fn step(cx: &JobContext, job: &Job, p: &Payload) -> Result<()> {
         return Ok(());
     };
     if imp.applied_rows < imp.total_rows {
-        if super::chunk::apply(cx, &imp).await? {
+        if super::chunk::apply(cx, job, &imp).await? {
             let applied = (imp.applied_rows + super::chunk::CHUNK).min(imp.total_rows);
             let note = format!("{applied} / {}", imp.total_rows);
             cx.progress(&note).await?;

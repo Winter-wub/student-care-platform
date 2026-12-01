@@ -46,7 +46,9 @@ fn changed_elsewhere() -> Error {
 /// fields (`display_name`, `email`, `locale`, `attributes.<key>`); none
 /// means nothing was written. `fields` is not validated here: the edit
 /// form checks it against the `[roster.attributes]` schema. The status is
-/// not changed here ([`set_status`] revokes Links).
+/// not changed by `fields` ([`set_status`] does that), but an attribute
+/// change `[roster] left_when` turns into one is made here, in the same
+/// batch, with its Links revoked.
 ///
 /// `version` is the token of the Student the caller started from (the edit
 /// form's hidden `version` field): when given and the Student no longer
@@ -65,6 +67,30 @@ pub async fn update(
     actor: &Actor,
     ctx: &RequestCtx,
 ) -> Result<Vec<String>> {
+    Ok(
+        update_with_status(d, student_id, fields, version, actor, ctx)
+            .await?
+            .0,
+    )
+}
+
+/// [`update`], also telling what the change did to the status (the status
+/// it made, and the Links revoked with it): when the
+/// edit gives the Student an attribute value `[roster] left_when` lists,
+/// the Student becomes left in the same batch and every live Link is
+/// revoked (a `student.status` audit row, then each `link.revoke`), the
+/// accounts told after the commit, as [`set_status`] does. When it takes
+/// the value away from a left Student, they are active again, with no
+/// Link (they register again). Neither adds `status` to
+/// `manual_overrides`, and a status Staff set by hand is left alone.
+pub(super) async fn update_with_status(
+    d: &Deployment,
+    student_id: &str,
+    fields: &StudentFields,
+    version: Option<&str>,
+    actor: &Actor,
+    ctx: &RequestCtx,
+) -> Result<(Vec<String>, Option<&'static str>, StatusChange)> {
     let s = d.services();
     let cur = load(s, student_id).await?;
     if version.is_some_and(|v| v != cur.version()) {
@@ -88,8 +114,21 @@ pub async fn update(
         .filter(|f| cur.fields.value_of(f) != fields.value_of(f))
         .collect();
     if changed.is_empty() {
-        return Ok(changed);
+        return Ok((changed, None, StatusChange::default()));
     }
+    let roster = &d.config().roster;
+    let to = if cur.overrides.iter().any(|o| o == "status") {
+        None
+    } else {
+        match (
+            roster.left_for(&cur.fields.attributes),
+            roster.left_for(&fields.attributes),
+        ) {
+            (false, true) if cur.status == "active" => Some("left"),
+            (true, false) if cur.status == "left" => Some("active"),
+            _ => None,
+        }
+    };
     let mut overrides = cur.overrides.clone();
     for f in &changed {
         if !overrides.contains(f) {
@@ -155,11 +194,77 @@ pub async fn update(
             Some(&audited),
         )?);
     }
+    // The status the attribute implies, and every live Link revoked with it.
+    let mut live = Vec::new();
+    if let Some(to) = to {
+        let audited =
+            Statement::new("EXISTS (SELECT 1 FROM audit_log WHERE id = ?)").bind(gate.as_str());
+        let (row, row_id) = audit::entry_if(
+            s,
+            actor,
+            "student.status",
+            Some(&target(student_id)),
+            Some(json!({ "status": cur.status })),
+            Some(json!({ "status": to, "left_when": roster.left_when, "update": gate })),
+            ctx,
+            audited,
+        )?;
+        stmts.push(row);
+        stmts.push(gated_stmt(
+            "UPDATE student SET status = ?, updated_at = ? WHERE id = ?",
+            &row_id,
+            vec![
+                crate::Value::from(to),
+                crate::Value::from(now),
+                crate::Value::from(student_id),
+            ],
+        ));
+        if to == "left" {
+            let default = &d.config().default_locale;
+            for l in links::live_links_of(s, student_id, default).await? {
+                let more = links::staff_revoke_statements(s, &l, actor, ctx, Some(&row_id))?;
+                live.push((stmts.len() + 1, l));
+                stmts.extend(more);
+            }
+        }
+    }
     let done = s.db.batch(stmts).await?;
     if affected(&done, 1) != 1 {
         return Err(changed_elsewhere());
     }
-    Ok(changed)
+    let mut out = StatusChange {
+        changed: to.is_some(),
+        ..StatusChange::default()
+    };
+    // Committed: from here on a failure is counted, never returned.
+    for (i, l) in live {
+        if affected(&done, i) == 1 {
+            out.revoked += 1;
+            match links::notify_revoked(d, l).await {
+                Ok(true) => out.notified += 1,
+                Ok(false) => {}
+                Err(_) => out.failures += 1,
+            }
+        }
+    }
+    if to == Some("left") {
+        // A Manual Link that raced the change: revoke it too.
+        let default = &d.config().default_locale;
+        for l in links::live_links_of(s, student_id, default)
+            .await
+            .unwrap_or_default()
+        {
+            match links::revoke_by_staff(d, &l.id, actor, ctx).await {
+                Ok(c) => {
+                    out.revoked += 1;
+                    out.notified += usize::from(c.notified);
+                }
+                Err(Error::Conflict(_)) => {}
+                Err(_) => out.failures += 1,
+            }
+        }
+    }
+    Ok((changed, to, out))
 }
 
 /// "ใช้ค่าจากทะเบียน": takes `field` off the Student's `manual_overrides`,

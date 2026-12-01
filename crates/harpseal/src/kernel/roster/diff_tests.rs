@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde_json::json;
 
 use super::*;
+use crate::config::RosterConfig;
 use crate::kernel::roster::preview::preview;
 use crate::kernel::roster::store::{Existing, classify};
 use crate::kernel::roster::validate::{Record, Valid};
@@ -41,7 +42,7 @@ fn record(row: usize, code: &str, f: StudentFields, tags: &[&str]) -> Record {
 }
 
 fn change_of(e: Option<&Existing>, r: &Record) -> Option<Change> {
-    let (t, m) = classify(e, r);
+    let (t, m) = classify(&RosterConfig::default(), e, r);
     change(e, r, &t, &m)
 }
 
@@ -95,7 +96,7 @@ fn a_stored_null_attribute_is_the_same_as_an_absent_one() {
     stored.attributes.insert("gpa".into(), Json::Null);
     let e = existing("s1", stored, &[], &[]);
     let r = record(2, "68000001", fields("นก ทะเล", 1, "active"), &[]);
-    let (t, _) = classify(Some(&e), &r);
+    let (t, _) = classify(&RosterConfig::default(), Some(&e), &r);
     assert_eq!((t.unchanged, t.updated), (1, 0));
     assert_eq!(change_of(Some(&e), &r), None);
 }
@@ -139,7 +140,7 @@ fn the_preview_lists_leavers_by_code_with_their_links_and_caps_the_lists() {
         ("s2".to_string(), 1),
         ("held".to_string(), 5),
     ]);
-    let (p, all) = preview(&valid, &students, true, &links);
+    let (p, all) = preview(&RosterConfig::default(), &valid, &students, true, &links);
     assert!(p.detailed);
     assert_eq!(p.will_become_left, 249);
     assert_eq!(p.kept_by_status, 1);
@@ -163,7 +164,13 @@ fn the_preview_lists_leavers_by_code_with_their_links_and_caps_the_lists() {
         "{counts}"
     );
     // Upsert makes nobody left.
-    let (p, all) = preview(&valid, &students, false, &HashMap::new());
+    let (p, all) = preview(
+        &RosterConfig::default(),
+        &valid,
+        &students,
+        false,
+        &HashMap::new(),
+    );
     assert!(p.links_cut == 0 && Head::of(&all).leaving.is_empty());
 }
 

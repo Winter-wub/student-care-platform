@@ -20,6 +20,9 @@
 //! # Warning classes that block the file (#71): `missing_email`,
 //! # `invalid_email`, `duplicate_email`, `empty_attribute`. Default: none.
 //! blocking     = ["invalid_email"]
+//! # A Student whose `status` attribute is one of these is left (พ้นสภาพ):
+//! # every chat Link is revoked, and they cannot link again.
+//! left_when    = { status = ["dismissed"] }
 //!
 //! [roster.attributes.year]
 //! column = "ชั้นปี"
@@ -48,6 +51,7 @@ use crate::message::Locale;
 mod check;
 mod condition;
 mod date;
+mod left;
 mod rules;
 pub(crate) use date::is_date;
 
@@ -87,6 +91,12 @@ pub struct RosterConfig {
     /// warns, except `empty_attribute` (a blank optional attribute cell),
     /// which since #134 raises nothing unless listed here.
     pub blocking: Vec<String>,
+    /// The attribute values that make a Student left (พ้นสภาพ):
+    /// `left_when = { status = ["dismissed"] }`, one `enum` attribute and
+    /// some of its values. A roster import or a Staff edit that gives a
+    /// Student one of them revokes every Link, as marking the Student left
+    /// by hand does. Default: none. See [`RosterConfig::left_for`].
+    pub left_when: BTreeMap<String, Vec<String>>,
     /// The attribute schema of `student.attributes`, keyed by attribute
     /// key (the JSON key and the `manual_overrides` entry
     /// `attributes.<key>`). Shown sorted by [`AttributeSpec::order`],
@@ -113,6 +123,7 @@ impl Default for RosterConfig {
             modes: vec!["full".into(), "upsert".into()],
             default_mode: String::new(),
             blocking: Vec::new(),
+            left_when: BTreeMap::new(),
             attributes: BTreeMap::new(),
             declared: false,
         }

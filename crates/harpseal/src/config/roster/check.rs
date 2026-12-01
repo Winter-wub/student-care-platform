@@ -28,7 +28,8 @@ impl RosterConfig {
     /// `default_mode` outside `modes`, a `blocking` entry that is not a
     /// warning class (or is repeated), and an attribute whose `min` / `max`
     /// / `value_labels` break the rules of [`rules::check`] (#81), and an
-    /// `optional_when` / `required_when` that [`condition::check`] refuses.
+    /// `optional_when` / `required_when` that [`condition::check`] refuses, and
+    /// a `left_when` that names no `enum` attribute and values it has.
     /// Fills a `default_mode` the TOML left out first
     /// ([`RosterConfig::resolve_default_mode`]).
     pub(crate) fn check(
@@ -101,6 +102,9 @@ impl RosterConfig {
                 return bad(format!("attribute `{key}`: {m}"));
             }
             columns.push(&a.column);
+        }
+        if let Err(m) = self.check_left_when() {
+            return bad(m);
         }
         let mut seen = std::collections::BTreeSet::new();
         for c in columns {

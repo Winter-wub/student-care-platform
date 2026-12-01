@@ -60,8 +60,17 @@ pub(super) async fn submit(
         }
     };
     let actor = Actor::staff(&staff);
-    match service::update(&s.deployment, &id, &fields, Some(&version), &actor, &ctx).await {
-        Ok(changed) if changed.is_empty() => v.redirect(&detail, true, "kernel.students.no_change"),
+    let saved =
+        service::update_with_status(&s.deployment, &id, &fields, Some(&version), &actor, &ctx);
+    match saved.await {
+        Ok((changed, ..)) if changed.is_empty() => {
+            v.redirect(&detail, true, "kernel.students.no_change")
+        }
+        // Left by the attribute: say so, and when a notice did not arrive.
+        Ok((_, Some("left"), c)) if c.revoked > c.notified => {
+            v.redirect(&detail, true, "kernel.students.saved_left_unnotified")
+        }
+        Ok((_, Some("left"), _)) => v.redirect(&detail, true, "kernel.students.saved_left"),
         Ok(_) => v.redirect(&detail, true, "kernel.students.saved"),
         Err(Error::Conflict(_)) => v.redirect(&edit, false, "kernel.students.conflict"),
         Err(Error::Invalid(_)) => v.not_found(),
@@ -199,6 +208,13 @@ fn render(
             Some(hint) => html! { (control) p class="muted" { (hint) } },
             None => control,
         };
+        // `left_when`: which values make the Student left, and what follows.
+        let control = match left_hint(v, key) {
+            Some(hint) => {
+                html! { (control) p class="muted" id=(format!("{name}-left")) { (hint) } }
+            }
+            None => control,
+        };
         fields.push(Field {
             input: name,
             override_key: attribute_field(key),
@@ -268,6 +284,18 @@ fn condition_hint(v: &View<'_>, spec: &crate::config::AttributeSpec) -> Option<S
     };
     Some(crate::kernel::text::fill(
         &v.t(key),
+        &[("condition", &text)],
+    ))
+}
+
+/// "ถ้าเลือก … บัญชีแชท…จะถูกยกเลิกการผูก" under the attribute `[roster]
+/// left_when` names: its values make the Student left.
+fn left_hint(v: &View<'_>, key: &str) -> Option<String> {
+    let roster = &v.s.config.roster;
+    roster.left_when.get(key)?;
+    let text = roster.left_when_text(&v.staff.locale, &v.s.config.default_locale)?;
+    Some(crate::kernel::text::fill(
+        &v.t("kernel.students.left_when_hint"),
         &[("condition", &text)],
     ))
 }
