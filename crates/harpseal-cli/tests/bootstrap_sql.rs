@@ -250,7 +250,7 @@ fn command_lines() {
     for line in [
         "staff bootstrap-sql --email a@b.example",
         "staff bootstrap-sql --out x.sql",
-        "staff bootstrap-sql --email a@b.example --out x.sql --password hunter2hunter2",
+        "staff bootstrap-sql --email a@b.example --out x.sql --password VALUE",
         "staff bootstrap-sql --email a@b.example --out x.sql --admin",
     ] {
         assert!(
