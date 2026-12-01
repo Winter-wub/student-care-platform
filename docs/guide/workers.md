@@ -49,6 +49,58 @@ npx wrangler@4 deploy
 curl https://harpseal-example.<subdomain>.workers.dev/notice
 ```
 
+### The first Administrator on D1
+
+`harpseal staff create --admin` writes to the native SQLite only. For a D1
+database, the Deployment's own native `harpseal` binary writes the SQL
+instead, and wrangler runs it once:
+
+1. Deploy the Worker and open any page once (`curl .../notice`): the first
+   request applies the migrations and the `[roles]` seed to D1.
+2. Build the native binary from the same commit as the deployed Worker (so
+   the Administrator Role gets the same declared Permissions) and write the
+   file. It touches no database, so point `HARPSEAL_DB` at `:memory:`; the
+   Deployment still needs its usual environment to build (the example wants
+   `LINE_LIFF_ID` and `TELEGRAM_WEB_APP_URL`; placeholders are fine, nothing
+   is sent):
+
+   ```sh
+   HARPSEAL_DB=:memory: cargo run -p harpseal-example-native --bin harpseal -- \
+       staff bootstrap-sql --email admin@sealbay.example --out first-admin.sql
+   ## wrote first-admin.sql (first Administrator admin@sealbay.example, staff id 0190...); run it once with ...
+   ## temporary password (shown once, change it at first sign-in): 839c9e-c8b47a-1015c8-ad0fe8
+   ```
+
+   `--name NAME` sets the display name (the email's local part otherwise);
+   `--password-stdin` reads a password of at least 12 characters instead
+   (it is then not temporary). `--password` is refused: it would end up in
+   shell history. The file is new (an existing one is never overwritten),
+   readable by its owner only, and holds the Argon2id hash, never the
+   password.
+3. Run it against the remote database, then delete it:
+
+   ```sh
+   npx wrangler@4 d1 execute <database> --remote --file first-admin.sql
+   rm first-admin.sql
+   ```
+
+4. Check it took, then sign in at `/admin/login` with the temporary password
+   and set a new one:
+
+   ```sh
+   npx wrangler@4 d1 execute <database> --remote --command \
+       "SELECT s.email, r.name FROM staff s JOIN staff_role sr ON sr.staff_id = s.id JOIN role r ON r.id = sr.role_id"
+   ```
+
+The SQL is single-use: every statement is guarded, so it does nothing once
+any Staff member exists (run twice, or a second file for someone else),
+and reports no error either; the check in step 4 is how you know. An
+`Administrator` Role seeded from `[roles]` is kept as the TOML has it;
+otherwise the Role is created with every declared Permission. Both writes
+are in the audit log as the system (`staff.create`, `role.create`,
+request id `cli`). After that, further Staff are created by the
+Administrator in the back office.
+
 Bindings the runtime reads (`CloudflareSettings`): D1 `DB`, R2 `FILES`
 (optional: without it file operations answer an error naming the binding),
 secret `RESEND_API_KEY`, var `EMAIL_FROM` (set in `wrangler.toml`).

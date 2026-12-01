@@ -152,6 +152,129 @@ pub async fn create_staff(
     Ok(id)
 }
 
+/// The single-use guard of [`first_administrator`]: the database has no
+/// Staff at all.
+const NO_STAFF: &str = "NOT EXISTS (SELECT 1 FROM staff)";
+
+/// Statements creating the first Administrator, for a database this
+/// process cannot reach (Cloudflare D1, run with `wrangler d1 execute`).
+/// Nothing is read: every statement carries its own guard, so the set is
+/// single-use and a no-op once any Staff member exists, run twice, or run
+/// partly and again.
+///
+/// The gate is the `staff.create` audit row, written only while the
+/// database has no Staff; the Staff row is written only when that gate
+/// row exists and there is still no Staff. The `Administrator` Role is
+/// created with `permissions` (and audited as `role.create`) only when no
+/// Role has that name, as [`ensure_role`] does: a Role seeded from
+/// `[roles]` wins. The new Staff member gets it only while they are the
+/// only Staff member. `s.roles` must be empty (the Administrator Role is
+/// the one granted). The password is stored as its Argon2id hash only.
+/// Audited by the system actor with `ctx`. Returns the new `staff.id`
+/// with the statements, to run in this order.
+pub fn first_administrator(
+    services: &Services,
+    s: NewStaff,
+    permissions: &[&str],
+    ctx: &RequestCtx,
+) -> Result<(String, Vec<Statement>)> {
+    let email = normalise_email(&s.email);
+    if !email.contains('@') || email.len() > 254 || email.chars().any(char::is_whitespace) {
+        return Err(Error::Invalid("email is not valid".into()));
+    }
+    let display_name = check_display_name(&s.display_name)?;
+    check_password_rules(&s.password)?;
+    if !s.roles.is_empty() {
+        return Err(Error::Invalid(
+            "the first Administrator gets the Administrator Role only".into(),
+        ));
+    }
+    let name = roles::ADMINISTRATOR;
+    let staff_id = services.new_id()?;
+    let role_id = services.new_id()?;
+    let now = services.now_ms();
+    let actor = Actor::System;
+    let after = json!({
+        "email": email,
+        "display_name": display_name,
+        "roles": [name],
+        "must_change_password": s.must_change_password,
+    });
+    let (gate, gate_id) = audit::entry_if(
+        services,
+        &actor,
+        "staff.create",
+        Some(&Target::new("staff", staff_id.clone())),
+        None,
+        Some(after),
+        ctx,
+        Statement::new(NO_STAFF),
+    )?;
+    let mut stmts = vec![
+        gate,
+        Statement::new(format!(
+            "INSERT INTO role (id, name, created_at) SELECT ?, ?, ? \
+             WHERE {NO_STAFF} AND NOT EXISTS (SELECT 1 FROM role WHERE name = ?)"
+        ))
+        .bind(role_id.as_str())
+        .bind(name)
+        .bind(now)
+        .bind(name),
+    ];
+    for p in permissions {
+        stmts.push(
+            Statement::new(format!(
+                "INSERT OR IGNORE INTO role_permission (role_id, permission_id) \
+                 SELECT id, ? FROM role WHERE id = ? AND {NO_STAFF}"
+            ))
+            .bind(*p)
+            .bind(role_id.as_str()),
+        );
+    }
+    let (role_audit, _) = audit::entry_if(
+        services,
+        &actor,
+        "role.create",
+        Some(&Target::new("role", role_id.clone())),
+        None,
+        Some(json!({ "name": name, "permissions": permissions })),
+        ctx,
+        Statement::new(format!(
+            "EXISTS (SELECT 1 FROM role WHERE id = ?) AND {NO_STAFF}"
+        ))
+        .bind(role_id.as_str()),
+    )?;
+    stmts.push(role_audit);
+    stmts.push(
+        Statement::new(format!(
+            "INSERT INTO staff (id, email, display_name, password_hash, locale, \
+             must_change_password, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? \
+             WHERE EXISTS (SELECT 1 FROM audit_log WHERE id = ?) AND {NO_STAFF}"
+        ))
+        .bind(staff_id.as_str())
+        .bind(email)
+        .bind(display_name)
+        .bind(hash_password(services, &s.password)?)
+        .bind(s.locale.0)
+        .bind(s.must_change_password)
+        .bind(now)
+        .bind(now)
+        .bind(gate_id),
+    );
+    stmts.push(
+        Statement::new(
+            "INSERT OR IGNORE INTO staff_role (staff_id, role_id) SELECT ?, id FROM role \
+             WHERE name = ? AND EXISTS (SELECT 1 FROM staff WHERE id = ?) \
+             AND NOT EXISTS (SELECT 1 FROM staff WHERE id <> ?)",
+        )
+        .bind(staff_id.as_str())
+        .bind(name)
+        .bind(staff_id.as_str())
+        .bind(staff_id.as_str()),
+    );
+    Ok((staff_id, stmts))
+}
+
 /// Sets the display name of the Staff member signed in as `email` (the
 /// email itself never changes here). Validated by [`check_display_name`];
 /// audited as `staff.rename` with the name before and after, nothing

@@ -60,7 +60,9 @@ cargo run -p harpseal-example-native --bin harpseal -- \
 
 `--password-stdin` reads the password from standard input instead (at least 12
 characters; it is then not temporary). `--admin` is refused once any Staff
-exists unless `--force` is given; `--role NAME` grants other Roles. Roles come
+exists unless `--force` is given; `--role NAME` grants other Roles. On Cloudflare D1, `staff bootstrap-sql` writes the
+same first Administrator as single-use SQL for `wrangler d1 execute`
+([Workers guide](workers.md#the-first-administrator-on-d1)). Roles come
 from `[roles]` in `deployment.toml`, seeded once (each Role and each
 Role/Permission pair on the first migrate that sees it; see
 [the back office](back-office.md)), plus Roles created in
