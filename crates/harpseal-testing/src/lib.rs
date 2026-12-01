@@ -70,6 +70,7 @@ pub struct Harness {
     db: Arc<SqliteDb>,
     files: MemoryFiles,
     email: CapturingEmail,
+    reply_to: Option<String>,
     http: RecordingHttp,
     clock: ManualClock,
     random: SeqRandom,
@@ -91,6 +92,7 @@ impl Harness {
             db: Arc::new(db),
             files: MemoryFiles::default(),
             email: CapturingEmail::default(),
+            reply_to: None,
             http: RecordingHttp::default(),
             clock: ManualClock::new(START_MS),
             random: SeqRandom::new(SEED),
@@ -106,12 +108,24 @@ impl Harness {
         self
     }
 
+    /// The same harness with the Deployment's `Reply-To` address set, as a
+    /// runtime does from its settings: every email in [`Harness::emails`]
+    /// then carries it as `reply_to`. Panics on a value that is not an email
+    /// address (a runtime refuses it at start).
+    pub fn with_reply_to(mut self, reply_to: &str) -> Self {
+        harpseal::validate_reply_to(reply_to).expect("a valid reply-to address");
+        self.reply_to = Some(reply_to.to_string());
+        self
+    }
+
     /// The fakes as `Services`, for `Deployment::builder().runtime(..)`.
     pub fn services(&self) -> Services {
+        let email: Arc<dyn harpseal::EmailSender> = Arc::new(self.email.clone());
         Services {
             db: self.db.clone(),
             files: Arc::new(self.files.clone()),
-            email: Arc::new(self.email.clone()),
+            email: harpseal::WithReplyTo::maybe(email, self.reply_to.as_deref())
+                .expect("validated by with_reply_to"),
             http: Arc::new(self.http.clone()),
             clock: Arc::new(self.clock.clone()),
             random: Arc::new(self.random.clone()),

@@ -59,6 +59,10 @@ impl ResendEmail {
             b.push_str(",\"html\":");
             json_str(&mut b, html);
         }
+        if let Some(reply_to) = &email.reply_to {
+            b.push_str(",\"reply_to\":");
+            json_str(&mut b, reply_to);
+        }
         b.push('}');
         b
     }

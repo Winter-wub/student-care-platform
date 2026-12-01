@@ -65,6 +65,9 @@ pub struct NativeSettings {
     pub files: FilesSettings,
     /// EmailSender backend.
     pub email: EmailSettings,
+    /// `Reply-To` address on every outgoing email (`HARPSEAL_EMAIL_REPLY_TO`);
+    /// `None` sends no header.
+    pub reply_to: Option<String>,
     /// `host:port` to listen on.
     pub addr: String,
 }
@@ -87,6 +90,7 @@ impl NativeSettings {
                 url: smtp_url.into(),
                 from: DEFAULT_FROM.into(),
             },
+            reply_to: None,
             addr: "127.0.0.1:8080".into(),
         }
     }
@@ -111,6 +115,7 @@ impl NativeSettings {
     /// | `HARPSEAL_SMTP` | `smtp://localhost:25` | lettre SMTP URL |
     /// | `RESEND_API_KEY` | required with `resend` | Resend API key |
     /// | `HARPSEAL_EMAIL_FROM` | `noreply@localhost` | sender address |
+    /// | `HARPSEAL_EMAIL_REPLY_TO` | unset (no header) | `Reply-To` address on every email; one plain address, refused at load if it is not |
     pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self> {
         let get = |k: &str| get(k).filter(|v| !v.trim().is_empty());
         let or = |k: &str, d: &str| get(k).unwrap_or_else(|| d.to_string());
@@ -149,10 +154,18 @@ impl NativeSettings {
             }
         };
 
+        let reply_to = get("HARPSEAL_EMAIL_REPLY_TO")
+            .map(|v| {
+                harpseal::validate_reply_to(&v)
+                    .map_err(|e| Error::Invalid(format!("HARPSEAL_EMAIL_REPLY_TO: {e}")))
+            })
+            .transpose()?;
+
         Ok(Self {
             sqlite_path: or("HARPSEAL_DB", "harpseal.sqlite3"),
             files,
             email,
+            reply_to,
             addr: or("HARPSEAL_ADDR", "127.0.0.1:8080"),
         })
     }
