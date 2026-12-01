@@ -79,7 +79,7 @@ impl ToolHandler for List {
             .map(|l| {
                 json!({
                     "id": l.row.id,
-                    "title": l.title,
+                    "title": crate::modules::assistant::untrusted(&l.title),
                     "status": l.row.status,
                     "sent": date(cx, l.row.sent_at),
                     "asks_ack": l.row.require_ack,
@@ -169,7 +169,7 @@ impl ToolHandler for Acks {
             .collect();
         let for_model = json!({
             "id": id,
-            "title": title,
+            "title": crate::modules::assistant::untrusted(&title),
             "asks_ack": row.require_ack,
             "sent": date(cx, row.sent_at),
             "students": students,

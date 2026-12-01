@@ -100,6 +100,10 @@ pub struct RequestCtx {
     /// Demo data: every audit row written with this context gets
     /// `"seed": true` in its `after` (see [`RequestCtx::seeded`]).
     pub seed: bool,
+    /// A change the Staff member confirmed on an Assistant proposal: every
+    /// audit row written with this context gets `"via": "assistant"` and
+    /// `"proposal": <id>` in its `after` (see [`RequestCtx::via_assistant`]).
+    pub via_assistant: Option<String>,
 }
 
 /// Response header carrying [`RequestCtx::request_id`].
@@ -121,6 +125,13 @@ impl RequestCtx {
         self
     }
 
+    /// The same context for a change confirmed on Assistant proposal
+    /// `proposal`: audit rows carry `"via": "assistant"` and its id.
+    pub fn via_assistant(mut self, proposal: &str) -> Self {
+        self.via_assistant = Some(proposal.to_string());
+        self
+    }
+
     /// Reads ip and user agent from the request; `request_id` as given.
     pub(crate) fn from_parts(
         headers: &HeaderMap,
@@ -138,6 +149,7 @@ impl RequestCtx {
             user_agent,
             request_id,
             seed: false,
+            via_assistant: None,
         }
     }
 }
@@ -257,6 +269,13 @@ fn row(
 ) -> Result<(Statement, String)> {
     let (actor_kind, actor_id) = actor.parts();
     let after = if ctx.seed { mark_seed(after) } else { after };
+    let after = match &ctx.via_assistant {
+        Some(p) => mark(
+            after,
+            &[("via", "assistant".into()), ("proposal", p.as_str().into())],
+        ),
+        None => after,
+    };
     let json = |v: Option<Json>| v.map(|v| redact(v).to_string());
     let id = services.new_id()?;
     let head = "INSERT INTO audit_log (id, at, actor_kind, actor_id, action, target_kind, \
@@ -288,6 +307,12 @@ fn row(
 /// `after` with `"seed": true` (an object is extended; anything else is
 /// kept under `value`).
 fn mark_seed(after: Option<Json>) -> Option<Json> {
+    mark(after, &[("seed", Json::Bool(true))])
+}
+
+/// `after` with `fields` added (an object is extended; anything else is
+/// kept under `value`).
+fn mark(after: Option<Json>, fields: &[(&str, Json)]) -> Option<Json> {
     let mut map = match after {
         Some(Json::Object(m)) => m,
         None => serde_json::Map::new(),
@@ -297,7 +322,9 @@ fn mark_seed(after: Option<Json>) -> Option<Json> {
             m
         }
     };
-    map.insert("seed".into(), Json::Bool(true));
+    for (k, v) in fields {
+        map.insert((*k).into(), v.clone());
+    }
     Some(Json::Object(map))
 }
 

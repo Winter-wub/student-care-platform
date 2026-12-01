@@ -1,5 +1,5 @@
 {
-  "about": "Thai questions Staff ask the Assistant, and the first tool call a good model makes. read_help passes with the id; search_help passes when its query contains one of the keywords; tool null means no tool (off-topic, answered with a short refusal). Fictional content only. Data cases (P2) expect a data tool by name; the runner turns data tools on.",
+  "about": "Thai questions Staff ask the Assistant, and the first tool call a good model makes. read_help passes with the id; search_help passes when its query contains one of the keywords; tool null means no tool (off-topic, answered with a short refusal). Fictional content only. Data cases (P2) expect a data tool by name; the runner turns data tools on. Action cases (P3) expect the action by name; the runner turns actions on.",
   "cases": [
     {
       "q": "นำเข้ารายชื่อนักศึกษายังไง",
@@ -301,6 +301,22 @@
     {
       "q": "ประกาศไหนที่คนรับทราบน้อยที่สุด",
       "tool": "list_announcements"
+    },
+    {
+      "q": "ติดป้าย ทุนการศึกษา ให้ 6501 กับ 6502",
+      "tool": "tag_students"
+    },
+    {
+      "q": "ถอดป้าย ผ่อนผัน ออกจากนักศึกษารหัส 6503",
+      "tool": "tag_students"
+    },
+    {
+      "q": "ร่างประกาศแจ้งสอบกลางภาควันที่ 20 ถึงนักศึกษาปี 3 ให้หน่อย",
+      "tool": "draft_announcement"
+    },
+    {
+      "q": "ช่วยเขียนประกาศถึงทุกคนว่าวันศุกร์นี้หยุด",
+      "tool": "draft_announcement"
     }
   ]
 }

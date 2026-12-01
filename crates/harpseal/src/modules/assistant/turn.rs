@@ -71,6 +71,7 @@ pub(crate) async fn step(
     }
     let lib = Library::for_staff(s.deployment(), staff);
     let data = super::data_tools(s, staff).await;
+    let actions = super::actions_for(s, staff).await;
     let today = crate::ui::local_date(s, services.now_ms());
     let cx = prompt::Context {
         org: &s.config.name,
@@ -78,10 +79,11 @@ pub(crate) async fn step(
         page,
         today: &today,
         data: !data.is_empty(),
+        actions: !actions.is_empty(),
     };
     let mut messages = vec![ChatMessage::new(Role::System, prompt::system(&cx, &lib))];
     messages.extend(history(&msgs));
-    let req = ChatRequest::new(messages, tools::specs(&data), MAX_TOKENS);
+    let req = ChatRequest::new(messages, tools::specs(&data, &actions), MAX_TOKENS);
     let reply = match model.chat(&req).await {
         Ok(r) => r,
         Err(_) => {
@@ -108,7 +110,12 @@ pub(crate) async fn step(
     let mut notes = Vec::new();
     for (i, call) in calls.iter().enumerate() {
         let offered = data.iter().any(|t| t.name == call.name);
+        let action = actions.iter().any(|a| a.name == call.name);
         let out = match (i < MAX_CALLS, offered) {
+            (true, _) if action => match super::run::action_call(s, staff, &conv.id, call).await? {
+                Some(out) => out,
+                None => tools::run(&lib, call),
+            },
             (false, _) => tools::Outcome {
                 for_model: serde_json::json!({ "error": "too many calls in one step; not run" }),
                 note: String::new(),

@@ -136,19 +136,25 @@ async fn page_body(
                 "" => recent.first().cloned(),
                 c => store::conversation(&s.services, &staff.id, c).await?,
             };
-            let (msgs, aliases) = match &current {
+            let (msgs, aliases, proposals) = match &current {
                 Some(c) => (
                     store::messages(&s.services, &c.id).await?,
                     store::aliases(&s.services, &c.id).await?,
+                    super::proposals::for_conversation(&s.services, &c.id).await?,
                 ),
-                None => (Vec::new(), Vec::new()),
+                None => (Vec::new(), Vec::new(), Vec::new()),
+            };
+            let cards = view::Cards {
+                proposals: &proposals,
+                now: s.services.now_ms(),
+                aliases: &aliases,
             };
             html! {
                 form method="post" action=(format!("{PAGE}/new")) class="as-new" {
                     input type="hidden" name="back" value=(back);
                     button type="submit" class="secondary" { (t("assistant.new")) }
                 }
-                (pages_parts::chat(&t, current.as_ref(), &msgs, &aliases, page))
+                (pages_parts::chat(&t, current.as_ref(), &msgs, &aliases, &cards, page))
                 @if !compact { (history(&t, &recent, current.as_ref().map(|c| c.id.as_str()))) }
             }
         }
@@ -327,15 +333,25 @@ async fn step(
     if !htmx(&headers) {
         return see(&format!("{PAGE}?c={}", conv.id));
     }
-    let aliases = match store::aliases(&s.services, &conv.id).await {
-        Ok(a) => a,
+    let shown = async {
+        let a = store::aliases(&s.services, &conv.id).await?;
+        let p = super::proposals::for_conversation(&s.services, &conv.id).await?;
+        Ok::<_, crate::Error>((a, p))
+    };
+    let (aliases, proposals) = match shown.await {
+        Ok(v) => v,
         Err(e) => return error(&s, &staff, &e),
+    };
+    let cards = view::Cards {
+        proposals: &proposals,
+        now: s.services.now_ms(),
+        aliases: &aliases,
     };
     match outcome {
         Step::Idle => fragment(html! {}),
         Step::Answer(text) => fragment(view::answer(&text, &aliases)),
         Step::Progress(notes) => fragment(html! {
-            (view::notes(&notes))
+            (view::notes(&notes, &cards))
             (view::pending(&conv.id, page, &t("assistant.thinking"), &t("assistant.continue")))
         }),
     }

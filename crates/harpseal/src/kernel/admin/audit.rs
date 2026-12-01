@@ -87,11 +87,14 @@ pub(super) struct Entry {
     pub(super) target_id: Option<String>,
     pub(super) ip: Option<String>,
     pub(super) request_id: Option<String>,
+    /// `"assistant"` when Staff confirmed it on an Assistant proposal.
+    pub(super) via: Option<String>,
 }
 
 /// Columns every audit query selects, with the Staff name joined.
 pub(super) const COLUMNS: &str = "a.id, a.at, a.actor_kind, a.actor_id, st.display_name AS actor_name, \
-     a.action, a.target_kind, a.target_id, a.ip, a.request_id";
+     a.action, a.target_kind, a.target_id, a.ip, a.request_id, \
+     json_extract(a.after, '$.via') AS via";
 /// The table with the actor's Staff row.
 pub(super) const FROM: &str = "FROM audit_log a LEFT JOIN staff st \
      ON a.actor_kind = 'staff' AND st.id = a.actor_id";
@@ -202,6 +205,7 @@ pub(super) fn entries(rows: &Rows) -> Vec<Entry> {
             target_id: text(i, "target_id"),
             ip: text(i, "ip"),
             request_id: text(i, "request_id"),
+            via: text(i, "via"),
         })
         .collect()
 }
@@ -263,6 +267,9 @@ fn results(v: &View<'_>, f: &Filters, rows: &[Entry], total: i64, page: i64, pag
                                 td data-label=(l("kernel.admin.audit.actor")) { (words::actor(v, e)) }
                                 td data-label=(l("kernel.admin.audit.action")) {
                                     a href=(format!("/admin/audit/{}", e.id)) { (words::action(v, &e.action)) }
+                                    @if e.via.as_deref() == Some("assistant") {
+                                        " " span class="chip" { (l("kernel.admin.audit.via_assistant")) }
+                                    }
                                 }
                                 td data-label=(l("kernel.admin.audit.target")) { (words::target(v, e)) }
                             }

@@ -72,13 +72,14 @@ pub(crate) fn chat(
     conv: Option<&Conversation>,
     msgs: &[Stored],
     aliases: &view::Aliases,
+    cards: &view::Cards<'_>,
     page: Option<&str>,
 ) -> Markup {
     let id = conv.map_or("", |c| c.id.as_str());
     html! {
         div class="as-chat" {
             div id=(LOG_ID) class="as-log" aria-live="polite" {
-                (view::log(msgs, aliases))
+                (view::log(msgs, aliases, cards))
                 @if turn::pending(msgs) && !id.is_empty() {
                     (view::pending(id, page, &t("assistant.thinking"), &t("assistant.continue")))
                 }

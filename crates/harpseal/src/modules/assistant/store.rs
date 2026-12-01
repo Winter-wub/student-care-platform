@@ -273,12 +273,16 @@ pub(crate) async fn prune(s: &Services, before_ms: i64, calls_before_ms: i64) ->
                 "DELETE FROM assistant_alias WHERE conversation_id IN ({old})"
             ))
             .bind(before_ms),
+            Statement::new(format!(
+                "DELETE FROM assistant_proposal WHERE conversation_id IN ({old})"
+            ))
+            .bind(before_ms),
             Statement::new("DELETE FROM assistant_conversation WHERE updated_at < ?")
                 .bind(before_ms),
             Statement::new("DELETE FROM assistant_call WHERE at < ?").bind(calls_before_ms),
         ])
         .await?;
-    Ok(r.get(2).map_or(0, |e| e.rows_affected))
+    Ok(r.get(3).map_or(0, |e| e.rows_affected))
 }
 
 /// The pseudonyms of conversation `id`: (alias, student id, name).
