@@ -148,6 +148,48 @@ on `optional = true`, `required_when` without it, or both keys at once. The
 Audience filters and the Mini App read the values as stored: the condition
 changes no one's reach.
 
+A Deployment whose roster carries the Student's status as an `enum`
+attribute can say which values mean พ้นสภาพ (left), so Staff never unlink
+those Students by hand:
+
+```toml
+[roster]
+left_when = { status = ["dismissed"] }   # one `enum` attribute, as above
+
+[roster.attributes.status]
+column = "สถานะ"
+type = "enum"
+values = ["current", "suspended", "graduated", "dismissed"]
+value_labels = { dismissed = { th = "พ้นสภาพ" } }
+```
+
+A Student whose `status` attribute is one of those values is **left**, by
+whichever path gives them the value, and every chat Link is revoked in the
+same flow as when Staff press "เปลี่ยนเป็นพ้นสภาพ": each Link gets its
+`link.revoke` audit row, the account's Menu is locked and it is told. The
+Student's `student.status` audit row names the cause (`left_when`, and the
+roster import when it was one; an edit by Staff is a row by that Staff
+member). The **roster import's preview** counts them before Staff confirm
+("จะยกเลิกการผูกบัญชีแชท: 3 คน (สถานะ: พ้นสภาพ)", in `upsert` and `full`
+alike), their rows list the status change, and the finished import's result
+shows how many became left beside the Links revoked. The **edit form** says
+under the field what the values do. A left Student cannot link again: the
+chat flow answers their student ID as one not on the roster ("ไม่พบรหัส
+นักศึกษานี้ในทะเบียน"), the same answer as for an unknown ID. The other values
+change nothing: กำลังศึกษา and พักการศึกษา keep their access, and
+สำเร็จการศึกษา keeps whatever the Menu variant or the Audience gives it.
+When a later import or edit changes the attribute away from a listed value,
+the Student is active again with **no Link**: they register again themselves.
+
+The rule moves a Student only when their attribute changes (or a new roster
+row lists it), so Students stored with a listed value before it was configured
+keep their access until the next import or edit that touches them. A status
+Staff set by hand ("เปลี่ยนเป็นศึกษาอยู่" or "เปลี่ยนเป็นพ้นสภาพ") is a
+`manual_overrides` entry and is never changed by the attribute until "ใช้ค่า
+จากทะเบียน". The Deployment does not build if `left_when` names more than one
+attribute, one that is not an `enum`, no value, a value the attribute lacks or
+one twice.
+
 The same kind of condition gives some Students a smaller Menu and Mini App
 home, a **Menu variant** (#182):
 

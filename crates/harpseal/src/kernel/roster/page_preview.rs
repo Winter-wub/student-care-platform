@@ -119,8 +119,33 @@ fn figures(v: &View<'_>, imp: &Import, head: Option<&Head>) -> Markup {
                     }
                 }
             }
+            (dismissed(v, p))
             (secondary(v, imp, p))
             (super::page_changes::changes(v, imp, head))
+        }
+    }
+}
+
+/// The Students `[roster] left_when` makes left, and the chat accounts
+/// that go with them ("จะยกเลิกการผูกบัญชีแชท: 2 คน (สถานะ: พ้นสภาพ)"),
+/// in the same file as the leaving figure; nothing when no one.
+fn dismissed(v: &View<'_>, p: &Preview) -> Markup {
+    if p.tally.dismissed == 0 {
+        return html! {};
+    }
+    let roster = &v.s.config.roster;
+    let when = roster
+        .left_when_text(&v.staff.locale, &v.s.config.default_locale)
+        .map(|t| format!(" ({t})"))
+        .unwrap_or_default();
+    let (key, n) = if p.dismissed_linked > 0 {
+        ("kernel.roster.dismissed_unlink", p.dismissed_linked)
+    } else {
+        ("kernel.roster.dismissed_unlinked", p.tally.dismissed)
+    };
+    html! {
+        p class="warn" id="roster-dismissed" data-count="dismissed" data-n=(p.tally.dismissed) {
+            (v.t(key).replace("{n}", &number(n)).replace("{when}", &when))
         }
     }
 }

@@ -368,6 +368,21 @@ pub(crate) const DEFAULTS: &[E] = th_en![
         "Status changed, but not every chat account could be notified"
     ),
     (
+        "kernel.students.saved_left",
+        "บันทึกแล้ว นักศึกษาพ้นสภาพ บัญชีแชทที่ผูกอยู่ (ถ้ามี) ถูกยกเลิกการผูกและแจ้งนักศึกษาแล้ว",
+        "Saved. The Student is now left: any chat account they had linked was unlinked and notified"
+    ),
+    (
+        "kernel.students.saved_left_unnotified",
+        "บันทึกแล้ว นักศึกษาพ้นสภาพ บัญชีแชทที่ผูกอยู่ถูกยกเลิกการผูก แต่แจ้งนักศึกษาได้ไม่ครบทุกบัญชี",
+        "Saved. The Student is now left and their chat accounts were unlinked, but not every one could be notified"
+    ),
+    (
+        "kernel.students.left_when_hint",
+        "ถ้าเปลี่ยนเป็นค่าเหล่านี้ ({condition}) นักศึกษาจะพ้นสภาพ บัญชีแชททุกช่องทางจะถูกยกเลิกการผูกและได้รับแจ้ง",
+        "Changing it to one of these ({condition}) makes the Student left: every chat account is unlinked and notified"
+    ),
+    (
         "kernel.students.linked",
         "ผูกบัญชีแล้ว และแจ้งนักศึกษาแล้ว",
         "Linked, and the Student was notified"

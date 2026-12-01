@@ -85,7 +85,7 @@ impl AttributeSpec {
     }
 }
 
-fn matches(cond: &BTreeMap<String, Vec<String>>, attrs: &Map<String, Json>) -> bool {
+pub(super) fn matches(cond: &BTreeMap<String, Vec<String>>, attrs: &Map<String, Json>) -> bool {
     cond.iter().all(|(k, values)| match attrs.get(k) {
         Some(Json::String(s)) => values.iter().any(|v| v == s),
         _ => false,

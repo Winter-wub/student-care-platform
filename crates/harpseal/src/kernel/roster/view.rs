@@ -173,6 +173,10 @@ pub(super) fn compared(v: &View<'_>, imp: &Import) -> Markup {
             r.skipped_by_override,
         ),
     ];
+    if !v.s.config.roster.left_when.is_empty() {
+        let dismissed = "kernel.roster.dismissed";
+        lines.push(("dismissed", dismissed, p.tally.dismissed, r.dismissed));
+    }
     if imp.mode == "full" {
         let c = &imp.counts;
         lines.push(("left", "kernel.roster.left", p.will_become_left, c.left));
