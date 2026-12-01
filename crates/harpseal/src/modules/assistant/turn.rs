@@ -21,16 +21,20 @@ pub(crate) const MAX_STEPS: i64 = 6;
 const MAX_HISTORY: usize = 12;
 /// Tool calls run per step (the rest are answered "not run").
 const MAX_CALLS: usize = 4;
-/// The answer's limit, in tokens.
-const MAX_TOKENS: u32 = 1_500;
+/// The answer's limit, in tokens, reasoning included. Workers AI
+/// generates about 40 tokens a second (1 Dec 2026), so 800 keeps a step
+/// under the native client's 30-second timeout; the prompt asks for short
+/// answers.
+const MAX_TOKENS: u32 = 800;
 
 /// What a step did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Step {
     /// Nothing to do: answered already, or another request took the step.
     Idle,
-    /// Tools ran; the page asks for the next step. The notes Staff see.
-    Progress(Vec<String>),
+    /// Tools ran; the page asks for the next step. What Staff see of each:
+    /// the note and the JSON of its table and link.
+    Progress(Vec<(String, Option<String>)>),
     /// The model answered (or the Assistant gave up, saying why).
     Answer(String),
 }
@@ -48,6 +52,7 @@ pub(crate) async fn step(
     model: &dyn ChatModel,
     conv: &Conversation,
     page: Option<&str>,
+    ctx: &crate::RequestCtx,
 ) -> Result<Step> {
     let services = &s.services;
     let msgs = store::messages(services, &conv.id).await?;
@@ -65,16 +70,18 @@ pub(crate) async fn step(
         return Ok(Step::Idle);
     }
     let lib = Library::for_staff(s.deployment(), staff);
+    let data = super::data_tools(s, staff).await;
     let today = crate::ui::local_date(s, services.now_ms());
     let cx = prompt::Context {
         org: &s.config.name,
         staff_name: &staff.display_name,
         page,
         today: &today,
+        data: !data.is_empty(),
     };
     let mut messages = vec![ChatMessage::new(Role::System, prompt::system(&cx, &lib))];
     messages.extend(history(&msgs));
-    let req = ChatRequest::new(messages, tools::specs(), MAX_TOKENS);
+    let req = ChatRequest::new(messages, tools::specs(&data), MAX_TOKENS);
     let reply = match model.chat(&req).await {
         Ok(r) => r,
         Err(_) => {
@@ -100,20 +107,27 @@ pub(crate) async fn step(
     store::append(services, &conv.id, m).await?;
     let mut notes = Vec::new();
     for (i, call) in calls.iter().enumerate() {
-        let out = match i < MAX_CALLS {
-            true => tools::run(&lib, call),
-            false => tools::Outcome {
+        let offered = data.iter().any(|t| t.name == call.name);
+        let out = match (i < MAX_CALLS, offered) {
+            (false, _) => tools::Outcome {
                 for_model: serde_json::json!({ "error": "too many calls in one step; not run" }),
                 note: String::new(),
+                display: None,
             },
+            (true, true) => match super::run::data_call(s, staff, &conv.id, call, ctx).await? {
+                Some(out) => out,
+                None => tools::run(&lib, call),
+            },
+            (true, false) => tools::run(&lib, call),
         };
         let content = out.for_model.to_string();
         let mut m = NewMessage::plain("tool", &content);
         m.tool_call_id = Some(&call.id);
         m.note = (!out.note.is_empty()).then_some(out.note.as_str());
+        m.display = out.display.clone();
         store::append(services, &conv.id, m).await?;
-        if !out.note.is_empty() {
-            notes.push(out.note);
+        if !out.note.is_empty() || out.display.is_some() {
+            notes.push((out.note, out.display));
         }
     }
     Ok(Step::Progress(notes))

@@ -17,4 +17,4 @@ We rejected a hosted LLM API outside the Deployment's cloud account as the defau
 
 - A Deployment that adds the Module and sets no secret sends nothing anywhere.
 - Changing provider means writing another `ChatModel`; prompts and tools do not change.
-- Phase P1 sends no Student data. Phases that read or change data (tools over the Permission-checked services, a server-drawn confirm card for every write, AI-tagged audit rows) extend this ADR.
+- Phase P1 sends no Student data. Phase P2 (data tools) is off until `assistant.data_enabled`; it names Students to the model by pseudonym (`S1`, …) unless `assistant.pseudonymize` is turned off, draws tables on the server, and audits each read as `assistant.read`. Phase P3 (writes behind a server-drawn confirm card, AI-tagged audit rows) extends this ADR.

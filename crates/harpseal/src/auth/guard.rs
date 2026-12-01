@@ -103,6 +103,10 @@ impl CurrentStaff {
     pub fn can(&self, id: &str) -> bool {
         self.permissions.iter().any(|p| p == id)
     }
+    /// Every Permission the Staff member holds.
+    pub(crate) fn permissions(&self) -> &[String] {
+        &self.permissions
+    }
     /// The CSRF token every POST must carry.
     pub fn csrf_token(&self) -> &str {
         &self.csrf

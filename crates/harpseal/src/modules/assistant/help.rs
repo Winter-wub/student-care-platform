@@ -90,6 +90,7 @@ impl HelpArticle {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Contrib {
     pub(crate) help: Vec<HelpArticle>,
+    pub(crate) tools: Vec<super::data::AssistantTool>,
 }
 
 impl ModuleRegistrar {
@@ -101,6 +102,16 @@ impl ModuleRegistrar {
     /// Assistant Module: without it nothing reads them.
     pub fn help_article(&mut self, a: HelpArticle) -> &mut Self {
         self.assistant.help.push(a);
+        self
+    }
+
+    /// A data tool the Assistant may call for Staff holding its
+    /// Permission (phase P2; see [`super::AssistantTool`]). `build()`
+    /// refuses ([`crate::BuildError::InvalidHelpArticle`]) a name used
+    /// twice, not of `a-z`, `0-9`, `_` or one of the Core's, parameters
+    /// that are not a JSON Schema object and an undeclared Permission.
+    pub fn assistant_tool(&mut self, t: super::data::AssistantTool) -> &mut Self {
+        self.assistant.tools.push(t);
         self
     }
 }

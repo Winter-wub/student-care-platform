@@ -45,7 +45,8 @@ mod texts_bulk;
 pub(crate) mod view;
 
 pub(crate) use bulk::codes_matching;
-pub(crate) use read::search;
+pub(crate) use missing::Missing;
+pub(crate) use read::{ListRow, search, search_with};
 
 /// The Manual Link picker's query (#143), for the query-plan test only.
 #[doc(hidden)]

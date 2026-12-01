@@ -82,6 +82,7 @@
 
 mod api;
 mod api_files;
+mod assistant;
 mod chat;
 mod deliver;
 mod draft;
@@ -249,6 +250,7 @@ impl Module for Announcements {
             status::ORDER,
             status::card,
         );
+        assistant::register(r);
         pages(r);
     }
 }

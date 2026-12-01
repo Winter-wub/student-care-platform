@@ -18,7 +18,7 @@ use super::store::{self, NewMessage};
 use super::turn::{self, Step};
 use super::view;
 use super::{NOTICE_VERSION, PAGE, limits};
-use crate::{AppState, CurrentStaff};
+use crate::{AppState, CurrentStaff, RequestCtx};
 
 /// Longest question, in characters.
 const MAX_QUESTION: usize = 1_000;
@@ -136,16 +136,19 @@ async fn page_body(
                 "" => recent.first().cloned(),
                 c => store::conversation(&s.services, &staff.id, c).await?,
             };
-            let msgs = match &current {
-                Some(c) => store::messages(&s.services, &c.id).await?,
-                None => Vec::new(),
+            let (msgs, aliases) = match &current {
+                Some(c) => (
+                    store::messages(&s.services, &c.id).await?,
+                    store::aliases(&s.services, &c.id).await?,
+                ),
+                None => (Vec::new(), Vec::new()),
             };
             html! {
                 form method="post" action=(format!("{PAGE}/new")) class="as-new" {
                     input type="hidden" name="back" value=(back);
                     button type="submit" class="secondary" { (t("assistant.new")) }
                 }
-                (pages_parts::chat(&t, current.as_ref(), &msgs, page))
+                (pages_parts::chat(&t, current.as_ref(), &msgs, &aliases, page))
                 @if !compact { (history(&t, &recent, current.as_ref().map(|c| c.id.as_str()))) }
             }
         }
@@ -210,9 +213,13 @@ pub(super) fn ask_with(
 /// The step handler, with the Module's model.
 pub(super) fn step_with(
     model: Model,
-) -> impl Fn(State<AppState>, CurrentStaff, HeaderMap, Form<AskForm>) -> AskFuture + Clone + Send + Sync
-{
-    move |state, staff, headers, form| Box::pin(step(state, staff, headers, form, model.clone()))
+) -> impl Fn(State<AppState>, CurrentStaff, RequestCtx, HeaderMap, Form<AskForm>) -> AskFuture
++ Clone
++ Send
++ Sync {
+    move |state, staff, ctx, headers, form| {
+        Box::pin(step(state, staff, ctx, headers, form, model.clone()))
+    }
 }
 
 /// What the two handlers return.
@@ -297,6 +304,7 @@ async fn ask(
 async fn step(
     State(s): State<AppState>,
     staff: CurrentStaff,
+    ctx: RequestCtx,
     headers: HeaderMap,
     Form(f): Form<AskForm>,
     model: Model,
@@ -309,7 +317,7 @@ async fn step(
     };
     let page = back_office_path(&f.page);
     let outcome = match &model {
-        Some(m) => turn::step(&s, &staff, m.as_ref(), &conv, page).await,
+        Some(m) => turn::step(&s, &staff, m.as_ref(), &conv, page, &ctx).await,
         None => Ok(Step::Answer(t(limits::Stop::NoModel.key()))),
     };
     let outcome = match outcome {
@@ -319,9 +327,13 @@ async fn step(
     if !htmx(&headers) {
         return see(&format!("{PAGE}?c={}", conv.id));
     }
+    let aliases = match store::aliases(&s.services, &conv.id).await {
+        Ok(a) => a,
+        Err(e) => return error(&s, &staff, &e),
+    };
     match outcome {
         Step::Idle => fragment(html! {}),
-        Step::Answer(text) => fragment(view::answer(&text)),
+        Step::Answer(text) => fragment(view::answer(&text, &aliases)),
         Step::Progress(notes) => fragment(html! {
             (view::notes(&notes))
             (view::pending(&conv.id, page, &t("assistant.thinking"), &t("assistant.continue")))

@@ -1,0 +1,96 @@
+//! Runs one data tool call (phase P2): the Permission check again, the
+//! [`ToolContext`] with this conversation's pseudonyms, the handler, the
+//! limit on what the model reads, the new pseudonyms kept, and the
+//! `assistant.read` audit row.
+
+use std::sync::Mutex;
+
+use serde_json::json;
+
+use super::data::{Aliases, MAX_MODEL_CHARS, ToolContext};
+use super::model::ToolCall;
+use super::tools::Outcome;
+use super::{PSEUDONYMS_KEY, store};
+use crate::audit::{self, Actor, Target};
+use crate::{CurrentStaff, PageState, RequestCtx, Result, SettingValue};
+
+/// Runs `call` of conversation `conv` for `staff`; `None` when no data
+/// tool has that name.
+pub(crate) async fn data_call(
+    s: &PageState,
+    staff: &CurrentStaff,
+    conv: &str,
+    call: &ToolCall,
+    ctx: &RequestCtx,
+) -> Result<Option<Outcome>> {
+    let t = |k: &str| s.catalog.t(&staff.locale, k);
+    let parts = s.deployment().assistant_parts();
+    let Some((_, tool)) = parts.tools.iter().find(|(_, t)| t.name == call.name) else {
+        return Ok(None);
+    };
+    if !staff.can(tool.permission) {
+        return Ok(Some(Outcome {
+            for_model: json!({ "error": "this Staff member may not use this tool" }),
+            note: t("assistant.data.denied"),
+            display: None,
+        }));
+    }
+    let settings = s.settings();
+    let pseudonymize = !matches!(
+        settings.get(PSEUDONYMS_KEY).await,
+        Ok(SettingValue::Bool(false))
+    );
+    let cx = ToolContext {
+        services: s.services.clone(),
+        config: s.config.clone(),
+        settings,
+        staff_id: staff.id.clone(),
+        permissions: staff.permissions().to_vec(),
+        pseudonymize,
+        aliases: Mutex::new(Aliases {
+            known: store::aliases(&s.services, conv).await?,
+            added: Vec::new(),
+        }),
+    };
+    let out = match tool.handler.call(&cx, &call.arguments).await {
+        Ok(out) => out,
+        Err(_) => {
+            return Ok(Some(Outcome {
+                for_model: json!({ "error": "the tool failed; say so and stop" }),
+                note: t("assistant.data.failed"),
+                display: None,
+            }));
+        }
+    };
+    let added = cx
+        .aliases
+        .into_inner()
+        .unwrap_or_else(|e| e.into_inner())
+        .added;
+    store::add_aliases(&s.services, conv, &added).await?;
+    let after = json!({ "arguments": call.arguments, "rows": out.rows, "conversation": conv });
+    let target = Target::new("assistant_tool", tool.name);
+    let actor = Actor::Staff(staff.id.clone());
+    audit::record(
+        &s.services,
+        &actor,
+        "assistant.read",
+        Some(&target),
+        None,
+        Some(after),
+        ctx,
+    )
+    .await?;
+    let for_model = match out.for_model.to_string().chars().count() > MAX_MODEL_CHARS {
+        true => json!({ "error": "too much data for one answer; ask with narrower filters" }),
+        false => out.for_model,
+    };
+    let display = (out.table.is_some() || out.link.is_some()).then(|| {
+        json!({ "table": out.table, "link": out.link.map(|(l, h)| json!([l, h])) }).to_string()
+    });
+    Ok(Some(Outcome {
+        for_model,
+        note: out.note,
+        display,
+    }))
+}

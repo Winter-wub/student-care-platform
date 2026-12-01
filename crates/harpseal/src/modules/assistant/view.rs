@@ -18,14 +18,89 @@ pub(crate) fn question(text: &str) -> Markup {
     html! { div class="as-msg as-q" { p { (text) } } }
 }
 
-/// The model's answer.
-pub(crate) fn answer(text: &str) -> Markup {
-    html! { div class="as-msg as-a" { (markdown(text)) } }
+/// (alias, student id, name) of a conversation's pseudonyms.
+pub(crate) type Aliases = [(String, String, String)];
+
+/// The model's answer, pseudonyms put back.
+pub(crate) fn answer(text: &str, aliases: &Aliases) -> Markup {
+    html! { div class="as-msg as-a" { (markdown(&unalias(text, aliases))) } }
 }
 
-/// The lines Staff see for tool steps.
-pub(crate) fn notes(lines: &[String]) -> Markup {
-    html! { @for l in lines { p class="as-note" { (l) } } }
+/// What Staff see of tool steps: each note and its table and link.
+pub(crate) fn notes(steps: &[(String, Option<String>)]) -> Markup {
+    html! { @for (note, display) in steps { (step_view(note, display.as_deref())) } }
+}
+
+fn step_view(note: &str, display: Option<&str>) -> Markup {
+    html! {
+        @if !note.is_empty() { p class="as-note" { (note) } }
+        @if let Some(d) = display { (table(d)) }
+    }
+}
+
+/// A data tool's table and link, from their JSON.
+fn table(display: &str) -> Markup {
+    let v: serde_json::Value = serde_json::from_str(display).unwrap_or_default();
+    let t: Option<super::data::ToolTable> = serde_json::from_value(v["table"].clone()).ok();
+    let link = v["link"].as_array().and_then(|a| {
+        let label = a.first()?.as_str()?;
+        let href = a.get(1)?.as_str()?;
+        internal(href).then_some((label.to_string(), href.to_string()))
+    });
+    html! {
+        @if let Some(t) = t {
+            div class="as-table" {
+                table class="rows" {
+                    thead { tr { @for c in &t.columns { th scope="col" { (c) } } } }
+                    tbody {
+                        @for r in &t.rows {
+                            tr { @for (i, cell) in r.iter().enumerate() {
+                                td data-label=(t.columns.get(i).map_or("", String::as_str)) { (cell) }
+                            } }
+                        }
+                    }
+                }
+                @if t.total > t.rows.len() {
+                    p class="muted as-more" { (t.rows.len()) " / " (t.total) }
+                }
+            }
+        }
+        @if let Some((label, href)) = link { p class="as-link" { a href=(href) { (label) } } }
+    }
+}
+
+/// `text` with every known pseudonym (`S12`, a whole word) replaced by
+/// `name (student id)`.
+pub(crate) fn unalias(text: &str, aliases: &Aliases) -> String {
+    if aliases.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.char_indices().peekable();
+    let mut prev: Option<char> = None;
+    while let Some((i, c)) = chars.next() {
+        let starts = c == 'S' && !prev.is_some_and(|p| p.is_ascii_alphanumeric());
+        if starts {
+            let digits: String = text[i + 1..]
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect();
+            let after = text[i + 1 + digits.len()..].chars().next();
+            let whole = !digits.is_empty() && !after.is_some_and(|a| a.is_ascii_alphanumeric());
+            let alias = format!("S{digits}");
+            if let Some((_, code, name)) = aliases.iter().find(|(a, _, _)| whole && *a == alias) {
+                out.push_str(&format!("{name} ({code})"));
+                for _ in 0..digits.len() {
+                    chars.next();
+                }
+                prev = Some('0');
+                continue;
+            }
+        }
+        out.push(c);
+        prev = Some(c);
+    }
+    out
 }
 
 /// The placeholder that asks for the next step as soon as it loads; the
@@ -57,14 +132,14 @@ pub(crate) fn conv_field(conv: &str, oob: bool) -> Markup {
 }
 
 /// A stored conversation, as it reads.
-pub(crate) fn log(msgs: &[Stored]) -> Markup {
+pub(crate) fn log(msgs: &[Stored], aliases: &Aliases) -> Markup {
     html! {
         @for m in msgs {
             @match m.role.as_str() {
                 "user" => (question(&m.content)),
-                "tool" => @if let Some(n) = &m.note { p class="as-note" { (n) } },
+                "tool" => (step_view(m.note.as_deref().unwrap_or(""), m.display.as_deref())),
                 _ => @if m.tool_calls.is_none() && !m.content.trim().is_empty() {
-                    (answer(&m.content))
+                    (answer(&m.content, aliases))
                 },
             }
         }
@@ -208,7 +283,28 @@ fn internal(href: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::markdown;
+    use super::{markdown, unalias};
+
+    #[test]
+    fn pseudonyms_are_put_back() {
+        let a = [
+            (
+                "S1".to_string(),
+                "6501".to_string(),
+                "สมชาย ใจดี".to_string(),
+            ),
+            ("S12".to_string(), "6512".to_string(), "สมหญิง".to_string()),
+        ];
+        assert_eq!(
+            unalias("S1 และ S12 ค้าง", &a),
+            "สมชาย ใจดี (6501) และ สมหญิง (6512) ค้าง"
+        );
+        assert_eq!(
+            unalias("S2, XS1, S1a, S1.", &a),
+            "S2, XS1, S1a, สมชาย ใจดี (6501)."
+        );
+        assert_eq!(unalias("ไม่มี", &[]), "ไม่มี");
+    }
 
     fn md(s: &str) -> String {
         markdown(s).into_string()

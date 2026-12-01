@@ -32,8 +32,19 @@
 //!   Job `assistant.prune`), model calls with tokens and cost (no text),
 //!   accepted notices.
 //!
-//! P1 reads no Student data and changes nothing.
+//! - **Data tools** (phase P2, off until `assistant.data_enabled`): tools
+//!   Modules register with [`crate::ModuleRegistrar::assistant_tool`]
+//!   ([`AssistantTool`]), offered and run only for Staff holding their
+//!   Permission; Students reach the model as pseudonyms (`S1`, …,
+//!   `assistant.pseudonymize`, on by default) and are put back in the
+//!   answer; tables are drawn by the server; each call is audited as
+//!   `assistant.read`. The Kernel's (`tools_kernel`) count, find and list
+//!   Students with missing data; the Announcements Module's list
+//!   announcements and acknowledgements.
+//!
+//! Nothing here changes data.
 
+mod data;
 mod help;
 mod help_auto;
 mod help_core;
@@ -43,9 +54,11 @@ mod pages;
 mod pages_parts;
 mod prompt;
 mod registry;
+mod run;
 mod store;
 mod texts;
 mod tools;
+mod tools_kernel;
 mod turn;
 mod view;
 mod workers_ai;
@@ -55,6 +68,9 @@ use std::sync::Arc;
 
 use axum::routing::{get, post};
 
+pub use data::{
+    AssistantTool, MAX_MODEL_CHARS, MAX_TABLE_ROWS, ToolContext, ToolHandler, ToolOutput, ToolTable,
+};
 pub(crate) use help::Contrib;
 pub use help::HelpArticle;
 pub use model::{
@@ -79,6 +95,10 @@ pub const USE: &str = "assistant.use";
 pub const MANAGE: &str = "assistant.manage";
 /// The switch (off by default).
 pub const ENABLED_KEY: &str = "assistant.enabled";
+/// Data tools on (phase P2; off by default).
+pub const DATA_KEY: &str = "assistant.data_enabled";
+/// Students named to the model by pseudonym (on by default).
+pub const PSEUDONYMS_KEY: &str = "assistant.pseudonymize";
 /// Monthly cap, whole US dollars.
 pub const CAP_KEY: &str = "assistant.monthly_cap_usd";
 /// Questions per Staff member per 24 hours.
@@ -145,6 +165,10 @@ impl Module for Assistant {
             "0001_assistant",
             include_str!("../../../migrations/assistant/0001_assistant.sql"),
         )
+        .migration(
+            "0002_data",
+            include_str!("../../../migrations/assistant/0002_data.sql"),
+        )
         .messages(texts::TEXTS)
         .setting(
             ENABLED_KEY,
@@ -153,6 +177,22 @@ impl Module for Assistant {
             MANAGE,
             "assistant.set.enabled",
             "assistant.set.enabled_help",
+        )
+        .setting(
+            DATA_KEY,
+            SettingKind::Boolean,
+            "0",
+            MANAGE,
+            "assistant.set.data",
+            "assistant.set.data_help",
+        )
+        .setting(
+            PSEUDONYMS_KEY,
+            SettingKind::Boolean,
+            "1",
+            MANAGE,
+            "assistant.set.pseudonyms",
+            "assistant.set.pseudonyms_help",
         )
         .number_setting(
             CAP_KEY,
@@ -179,6 +219,7 @@ impl Module for Assistant {
             "assistant.set.retention_help",
         )
         .job(JobSpec::scheduled(PRUNE, "23 3 * * *"), prune);
+        tools_kernel::register(r);
         let m = self.model.clone();
         r.back_office_page_in(
             NavGroup::Daily,
@@ -211,4 +252,27 @@ async fn prune(cx: crate::JobContext, _job: crate::manifest::Job) -> crate::Resu
     let day = 86_400_000;
     store::prune(&cx.services, now - days * day, now - CALLS_KEEP_DAYS * day).await?;
     Ok(())
+}
+
+/// The data tools `staff` may call now: none while `assistant.data_enabled`
+/// is off, else those whose Permission they hold.
+pub(crate) async fn data_tools<'a>(
+    s: &'a crate::PageState,
+    staff: &crate::CurrentStaff,
+) -> Vec<&'a AssistantTool> {
+    let on = matches!(
+        s.settings().get(DATA_KEY).await,
+        Ok(crate::SettingValue::Bool(true))
+    );
+    match on {
+        false => Vec::new(),
+        true => s
+            .deployment()
+            .assistant_parts()
+            .tools
+            .iter()
+            .map(|(_, t)| t)
+            .filter(|t| staff.can(t.permission))
+            .collect(),
+    }
 }

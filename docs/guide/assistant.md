@@ -1,6 +1,6 @@
 # The Assistant (AI help for Staff)
 
-The Assistant Module answers Staff questions in the back office, in Thai. Phase P1 (this guide) answers "how do I …" from help articles and reads no Student data. See ADR-0012 for why it works this way.
+The Assistant Module answers Staff questions in the back office, in Thai. Phase P1 answers "how do I …" from help articles. Phase P2 reads and summarises data through data tools, once an Administrator turns them on. See ADR-0012 for why it works this way.
 
 ## Add it to a Deployment
 
@@ -52,6 +52,51 @@ r.help_article(
 ```
 
 `build()` refuses an id used twice or not made of `a-z`, `0-9`, `.`, `_` and `-` (at most 64 bytes). It also refuses an empty title or body, a path outside `/admin` and an undeclared Permission (`BuildError::InvalidHelpArticle`).
+
+## Data tools (P2)
+
+With **ให้ผู้ช่วย AI อ่านและสรุปข้อมูลในระบบ** (`assistant.data_enabled`, off by default) on, the model is also offered the data tools whose Permission the asking Staff member holds. The Core has these tools:
+
+| Tool | Permission | What it reads |
+|---|---|---|
+| `count_students` | `kernel.student.view` | Counts by a `[roster]` attribute or by Link, filtered by attribute values |
+| `find_students` | `kernel.student.view` | The Students list's search: at most 20, with attributes and Links |
+| `students_missing_data` | `kernel.student.view` | The "missing data" filter of the Students list |
+| `list_announcements` | `announcements.view` | The latest announcements, reach and acknowledgement rate |
+| `announcement_acks` | `announcements.view` | One announcement's rate and who has not acknowledged |
+
+A Module adds its own:
+
+```rust
+use harpseal::modules::assistant::{AssistantTool, ToolContext, ToolHandler, ToolOutput, ToolTable};
+
+struct Owing;
+
+#[async_trait::async_trait]
+impl ToolHandler for Owing {
+    async fn call(&self, cx: &ToolContext, args: &serde_json::Value) -> harpseal::Result<ToolOutput> {
+        let rows = my_module::owing(&cx.services, /* checked args */).await?;
+        let for_model = serde_json::json!({
+            "total": rows.len(),
+            "students": rows.iter().take(20).map(|r| cx.alias(&r.code, &r.name)).collect::<Vec<_>>(),
+        });
+        let table = ToolTable::new(vec!["รหัส".into(), "ชื่อ".into()],
+            rows.iter().map(|r| vec![r.code.clone(), r.name.clone()]).collect());
+        Ok(ToolOutput::new(for_model, "อ่านรายการค้างชำระ").table(table).link("เปิดหน้าค้างชำระ", "/admin/fees/owing"))
+    }
+}
+
+r.assistant_tool(AssistantTool::new("fees_owing", "fees.view", "Students who still owe …",
+    serde_json::json!({"type": "object", "properties": {}, "additionalProperties": false}), Owing));
+```
+
+What the Core guarantees around a tool:
+
+- **The Permission is checked twice**: when tools are offered, and again before a call runs. A `ToolContext` exists only after the check.
+- **Pseudonyms.** With **ใช้ชื่อแทนนักศึกษาเมื่อส่งให้โมเดล** (`assistant.pseudonymize`, on by default), `cx.alias(code, name)` answers `S1`, `S2`, …, stable within a conversation. The answer Staff read gets `name (code)` put back. Turned off, it answers `name (code)`.
+- **The table never reaches the model.** The server draws it under the step (at most `MAX_TABLE_ROWS`, 50 rows), with the link to the full page. Keep `for_model` to counts, totals and aliases: past `MAX_MODEL_CHARS` (6,000 characters) the model reads "ask with narrower filters" instead.
+- **Audit.** Every call writes an `assistant.read` audit row: the tool, its arguments, the rows it returned and the conversation.
+- Handlers read through the Module's own functions with arguments they check. The model never writes SQL.
 
 ## Test it
 
