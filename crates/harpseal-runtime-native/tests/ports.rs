@@ -285,6 +285,30 @@ fn os_random_fills_and_differs() {
 }
 
 #[test]
+fn settings_reply_to_is_optional_trimmed_and_validated_at_load() {
+    let with = |v: &'static str| {
+        NativeSettings::from_lookup(move |k| (k == "HARPSEAL_EMAIL_REPLY_TO").then(|| v.into()))
+    };
+    assert_eq!(
+        NativeSettings::from_lookup(|_| None).unwrap().reply_to,
+        None
+    );
+    assert_eq!(with("").unwrap().reply_to, None, "empty is unset");
+    assert_eq!(
+        with(" help@sealbay.example ").unwrap().reply_to.as_deref(),
+        Some("help@sealbay.example")
+    );
+    for bad in [
+        "help",
+        "Help <help@sealbay.example>",
+        "a@b.example, c@d.example",
+    ] {
+        let err = with(bad).unwrap_err().to_string();
+        assert!(err.contains("HARPSEAL_EMAIL_REPLY_TO"), "{bad}: {err}");
+    }
+}
+
+#[test]
 fn settings_from_env_defaults_and_secrets() {
     let s = NativeSettings::from_lookup(|_| None).unwrap();
     assert_eq!(s.sqlite_path, "harpseal.sqlite3");

@@ -46,10 +46,16 @@ impl Smtp {
             .to
             .parse()
             .map_err(|e| Error::Invalid(format!("email recipient {:?}: {e}", email.to)))?;
-        let b = Message::builder()
+        let mut b = Message::builder()
             .from(self.from.clone())
             .to(to)
             .subject(email.subject);
+        if let Some(reply_to) = &email.reply_to {
+            let reply_to: Mailbox = reply_to
+                .parse()
+                .map_err(|e| Error::Invalid(format!("email reply-to {reply_to:?}: {e}")))?;
+            b = b.reply_to(reply_to);
+        }
         let m = match email.html {
             Some(html) => b.multipart(MultiPart::alternative_plain_html(email.text, html)),
             None => b.singlepart(SinglePart::plain(email.text)),

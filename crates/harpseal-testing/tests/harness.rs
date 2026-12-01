@@ -55,6 +55,7 @@ async fn email_and_http_are_captured_not_sent() {
         subject: "รหัสยืนยัน".into(),
         text: "123456".into(),
         html: None,
+        reply_to: None,
     };
     s.email.send(email.clone()).await.unwrap();
     assert_eq!(h.emails(), vec![email]);

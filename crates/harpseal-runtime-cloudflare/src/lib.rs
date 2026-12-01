@@ -7,7 +7,7 @@
 //! |---|---|
 //! | `Db` | [`D1Db`] (D1 binding; `batch` = `D1Database::batch`, atomic) |
 //! | `FileStore` | [`R2Files`] (R2 binding; errors on use when the binding is absent) |
-//! | `EmailSender` | [`harpseal::ResendEmail`] over `fetch` when the `RESEND_API_KEY` secret is set, otherwise [`NoEmail`] (every send is an error) |
+//! | `EmailSender` | [`harpseal::ResendEmail`] over `fetch` when the `RESEND_API_KEY` secret is set, otherwise [`NoEmail`] (every send is an error); the `EMAIL_REPLY_TO` var, when set, is the `Reply-To` of every email |
 //! | `HttpClient` | [`WorkerHttp`] (`fetch`) |
 //! | `Clock` | [`WorkerClock`] (`Date.now()`, **frozen while the request computes**) |
 //! | `Random` | [`WorkerRandom`] (`crypto.getRandomValues` via getrandom `wasm_js`) |
@@ -103,6 +103,10 @@ pub struct CloudflareSettings {
     pub resend_key_secret: String,
     /// Var (or secret) holding the sender address. Default `EMAIL_FROM`.
     pub email_from_var: String,
+    /// Var (or secret) holding the `Reply-To` address. Default
+    /// `EMAIL_REPLY_TO`; unset or empty sends no header, anything that is not
+    /// an email address fails `services`.
+    pub email_reply_to_var: String,
 }
 
 impl Default for CloudflareSettings {
@@ -112,12 +116,14 @@ impl Default for CloudflareSettings {
             r2_binding: "FILES".into(),
             resend_key_secret: "RESEND_API_KEY".into(),
             email_from_var: "EMAIL_FROM".into(),
+            email_reply_to_var: "EMAIL_REPLY_TO".into(),
         }
     }
 }
 
 impl CloudflareSettings {
-    /// The defaults: `DB`, `FILES`, `RESEND_API_KEY`, `EMAIL_FROM`.
+    /// The defaults: `DB`, `FILES`, `RESEND_API_KEY`, `EMAIL_FROM`,
+    /// `EMAIL_REPLY_TO`.
     pub fn new() -> Self {
         Self::default()
     }
@@ -160,6 +166,9 @@ pub fn services(env: &Env, s: &CloudflareSettings) -> Result<Services> {
             missing: s.resend_key_secret.clone(),
         }),
     };
+    let reply_to = env_value(env, &s.email_reply_to_var);
+    let email = harpseal::WithReplyTo::maybe(email, reply_to.as_deref())
+        .map_err(|e| Error::Invalid(format!("{}: {e}", s.email_reply_to_var)))?;
     Ok(Services {
         db: Arc::new(D1Db::new(db)),
         files: Arc::new(R2Files::from_env(env, &s.r2_binding)),

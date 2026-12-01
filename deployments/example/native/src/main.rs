@@ -52,7 +52,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let captured = dev::CapturingEmail::default();
     if dev_mode {
         dev::check_safe(&settings.addr, &secret)?;
-        services.email = Arc::new(captured.clone());
+        // The same Reply-To the real sender would stamp, so /dev/email shows it.
+        services.email =
+            harpseal::WithReplyTo::maybe(Arc::new(captured.clone()), settings.reply_to.as_deref())?;
     }
     let (d, fake) = deployment_with_fake_otp(services, secrets, dev_mode, fixed_otp.as_deref())?;
     if fixed_otp.is_some() {

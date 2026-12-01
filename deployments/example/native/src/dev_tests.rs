@@ -65,6 +65,7 @@ async fn only_the_last_50_emails_are_kept() {
             subject: "รหัส".into(),
             text: "ข้อความ".into(),
             html: None,
+            reply_to: None,
         };
         c.send(e).await.unwrap();
     }

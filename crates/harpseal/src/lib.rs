@@ -44,6 +44,7 @@ mod migrate;
 mod module;
 mod port_types;
 mod ports;
+mod reply_to;
 mod report;
 mod resend;
 mod sql_like;
@@ -123,6 +124,7 @@ pub use module::{
 pub use port_types::{Email, ExecResult, Rows, Statement, Value};
 pub use ports::{Clock, Db, EmailSender, FileStore, HttpClient, Random, Services};
 pub use render::RenderCx;
+pub use reply_to::{WithReplyTo, validate_reply_to};
 pub use report::ErrorReport;
 pub use resend::{IDEMPOTENCY_HEADER, RESEND_ENDPOINT, ResendEmail};
 pub use ui::Icon;

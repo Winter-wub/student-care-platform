@@ -110,6 +110,7 @@ async fn claim_and_send(d: &Deployment, kind: Failure) -> Result<Option<usize>> 
             subject: t.tf(kind.texts().0, &args),
             text: t.tf(kind.texts().1, &args),
             html: None,
+            reply_to: None,
         };
         if s.email.send(email).await.is_ok() {
             sent += 1;

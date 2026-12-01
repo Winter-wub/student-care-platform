@@ -70,6 +70,7 @@ fn otp_email() -> Email {
         subject: "Your Seal Bay University code".into(),
         text: "Your code is 482913. It expires in 5 minutes.".into(),
         html: None,
+        reply_to: None,
     }
 }
 
@@ -172,4 +173,78 @@ async fn resend_error_answer_is_an_error() {
     let err = resend.send(otp_email()).await.unwrap_err();
     assert!(err.to_string().contains("403"), "{err}");
     assert!(err.to_string().contains("domain not verified"), "{err}");
+}
+
+#[tokio::test]
+async fn resend_sends_reply_to_only_when_there_is_one() {
+    let http = harpseal_testing::RecordingHttp::default();
+    let resend = Arc::new(ResendEmail::new(
+        Arc::new(http.clone()),
+        "re_test_key",
+        "noreply@sealbay.example",
+    ));
+    http.respond_with(200, r#"{"id":"4ef9a417"}"#);
+
+    // No reply-to configured: no field, exactly as before.
+    resend.send(otp_email()).await.unwrap();
+    assert!(!http.requests()[0].body_text().contains("reply_to"));
+
+    // The Deployment's reply-to is put on every email, keyed or not.
+    let with = harpseal::WithReplyTo::new(resend, "  help@sealbay.example ").unwrap();
+    with.send(otp_email()).await.unwrap();
+    with.send_keyed(otp_email(), "k1").await.unwrap();
+    for r in &http.requests()[1..] {
+        assert!(
+            r.body_text()
+                .ends_with(r#","reply_to":"help@sealbay.example"}"#),
+            "{}",
+            r.body_text()
+        );
+    }
+    assert_eq!(http.requests()[2].headers["idempotency-key"], "k1");
+}
+
+#[tokio::test]
+async fn smtp_sets_the_reply_to_header() {
+    let (port, server) = mock_smtp().await;
+    let smtp = Smtp::new(
+        &format!("smtp://127.0.0.1:{port}"),
+        "noreply@sealbay.example",
+    )
+    .unwrap();
+    let mut email = otp_email();
+    email.reply_to = Some("help@sealbay.example".into());
+    smtp.send(email).await.unwrap();
+    drop(smtp);
+    let s = tokio::time::timeout(std::time::Duration::from_secs(5), server)
+        .await
+        .expect("mock SMTP session ended")
+        .unwrap();
+    let h = s
+        .data
+        .lines()
+        .find(|l| l.starts_with("Reply-To: "))
+        .unwrap();
+    assert!(h.contains("help@sealbay.example"), "{h}");
+}
+
+#[tokio::test]
+async fn smtp_sends_no_reply_to_header_without_one() {
+    let (port, server) = mock_smtp().await;
+    let smtp = Smtp::new(
+        &format!("smtp://127.0.0.1:{port}"),
+        "noreply@sealbay.example",
+    )
+    .unwrap();
+    smtp.send(otp_email()).await.unwrap();
+    drop(smtp);
+    let s = tokio::time::timeout(std::time::Duration::from_secs(5), server)
+        .await
+        .expect("mock SMTP session ended")
+        .unwrap();
+    assert!(
+        !s.data.to_ascii_lowercase().contains("reply-to"),
+        "{}",
+        s.data
+    );
 }

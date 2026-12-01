@@ -32,6 +32,8 @@ crons = ["* * * * *"]
 
 [vars]
 EMAIL_FROM = "Seal Bay University <noreply@sealbay.example>"
+# Where replies go (Resend's reply_to on every email); unset = no header.
+# EMAIL_REPLY_TO = "help@sealbay.example"
 # The Worker's https origin (#109): announcement images on chat Cards.
 # HARPSEAL_PUBLIC_URL = "https://students.sealbay.example"
 # A hosted demo only, never production (#133): registers the Fake Channel in

@@ -335,6 +335,7 @@ async fn send(d: &Deployment, m: &ChannelMonth, rec: &Record, to: &[&Admin]) -> 
             subject: t.tf(subject_key, &args),
             text: t.tf("kernel.usage.email_body", &args),
             html: None,
+            reply_to: None,
         };
         if s.email.send(email).await.is_err() {
             failed.push(a.email.clone());

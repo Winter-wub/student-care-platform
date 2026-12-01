@@ -291,6 +291,7 @@ impl VerificationMethod for EmailOtp {
             subject: crate::kernel::text::fill(&cx.t("kernel.otp.email_subject"), &args),
             text: crate::kernel::text::fill(&cx.t("kernel.otp.email_body"), &args),
             html: None,
+            reply_to: None,
         };
         if let Err(e) = s.email.send(email).await {
             // The code never reached the Student: drop the row so it does

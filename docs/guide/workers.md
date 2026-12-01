@@ -103,7 +103,10 @@ Administrator in the back office.
 
 Bindings the runtime reads (`CloudflareSettings`): D1 `DB`, R2 `FILES`
 (optional: without it file operations answer an error naming the binding),
-secret `RESEND_API_KEY`, var `EMAIL_FROM` (set in `wrangler.toml`).
+secret `RESEND_API_KEY`, var `EMAIL_FROM` (set in `wrangler.toml`), and the
+optional var `EMAIL_REPLY_TO`: one plain email address, sent as Resend's
+`reply_to` on every email (OTP, reminders, notices). Unset or empty sends no
+header; a value that is not an email address makes the Worker refuse to start.
 
 The Worker registers LINE and Telegram only: no Fake Channel, and it does not
 read `FAKE_SECRET` (#133). The Fake Channel never belongs in production

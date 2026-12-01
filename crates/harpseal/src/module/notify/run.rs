@@ -264,6 +264,7 @@ impl Send<'_> {
             subject: self.v.subject.clone(),
             text: self.v.text.clone(),
             html: None,
+            reply_to: None,
         };
         if sender.send_keyed(email, &self.key).await.is_err() {
             claim.release(d).await?;

@@ -85,6 +85,7 @@ pub fn services(s: &NativeSettings) -> Result<Services> {
             from.clone(),
         )),
     };
+    let email = harpseal::WithReplyTo::maybe(email, s.reply_to.as_deref())?;
     Ok(Services {
         db: Arc::new(SqliteDb::open(&s.sqlite_path)?),
         files,

@@ -130,4 +130,8 @@ pub struct Email {
     pub text: String,
     /// Optional HTML body.
     pub html: Option<String>,
+    /// Address replies go to (the `Reply-To` header). `None` sends no
+    /// header. The Core's own mail leaves this `None`: the Deployment's
+    /// `reply_to` setting is stamped on it by [`crate::WithReplyTo`].
+    pub reply_to: Option<String>,
 }

@@ -7,7 +7,7 @@
 //! | Route | Answer |
 //! |---|---|
 //! | `GET /dev/outbox?to=<external id>` | JSON: what the Fake Channel sent that account, and its Menu |
-//! | `GET /dev/email?to=<address>` | JSON: the last email to that address |
+//! | `GET /dev/email?to=<address>` | JSON: the last email to that address (`to`, `subject`, `text`, `reply_to`) |
 //! | `POST /dev/tick` | runs `Deployment::tick` now (the ticker waits a minute) |
 //!
 //! Every route needs header `x-dev-secret: <FAKE_SECRET>` (compared in
@@ -249,7 +249,9 @@ impl Dev {
             return StatusCode::BAD_REQUEST.into_response();
         };
         match self.email.last_to(&to) {
-            Some(e) => json_response(&json!({ "to": e.to, "subject": e.subject, "text": e.text })),
+            Some(e) => json_response(&json!({
+                "to": e.to, "subject": e.subject, "text": e.text, "reply_to": e.reply_to,
+            })),
             None => StatusCode::NOT_FOUND.into_response(),
         }
     }

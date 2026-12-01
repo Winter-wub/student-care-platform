@@ -30,6 +30,7 @@ needs a C compiler, plus NASM on Windows x86-64.
 | `HARPSEAL_SMTP` | `smtp://localhost:25` | lettre URL: `smtp://host:25` (unencrypted), `smtp://host:25?tls=opportunistic` (STARTTLS if offered), `smtp://user:pass@host:587?tls=required`, `smtps://user:pass@host:465`; credentials in `smtp://` without `tls=required`/`opportunistic` are refused |
 | `RESEND_API_KEY` | required with `resend` | Resend API key |
 | `HARPSEAL_EMAIL_FROM` | `noreply@localhost` | sender address (`Name <addr@domain>`) |
+| `HARPSEAL_EMAIL_REPLY_TO` | unset | `Reply-To` address on every email the Deployment sends (OTP, reminders, notices): one plain address (`help@example.edu`), no display name. Unset sends no header. Anything else, or a list, stops the binary at start |
 
 The Deployment's secrets: `LINE_CHANNEL_SECRET`, `LINE_ACCESS_TOKEN`,
 `LINE_LIFF_ID`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`,
