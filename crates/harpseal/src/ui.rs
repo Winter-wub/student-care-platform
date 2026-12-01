@@ -71,7 +71,8 @@ pub use thai::{
 /// roster preview's figures and lists of `ui_roster.css` (#134), and the
 /// editor's disclosures, unbroken ids and help width of `ui_distill.css`
 /// (#140; the Audience fieldset's parts and typed filters, #156), and the
-/// Student picker of `ui_picker.css` (#146).
+/// Student picker of `ui_picker.css` (#146), and the Assistant's dock and
+/// conversation of `ui_assistant.css`.
 pub const CSS: &str = concat!(
     include_str!("ui.css"),
     include_str!("ui_shell.css"),
@@ -80,11 +81,12 @@ pub const CSS: &str = concat!(
     include_str!("ui_states.css"),
     include_str!("ui_roster.css"),
     include_str!("ui_distill.css"),
-    include_str!("ui_picker.css")
+    include_str!("ui_picker.css"),
+    include_str!("ui_assistant.css")
 );
 /// Bump the query string when the CSS changes (it is cached for a day).
 pub const CSS_PATH: &str = "/static/app.css";
-const CSS_HREF: &str = "/static/app.css?v=29";
+const CSS_HREF: &str = "/static/app.css?v=30";
 /// Pinned HTMX build on cdnjs.
 pub const HTMX_URL: &str = "https://cdnjs.cloudflare.com/ajax/libs/htmx/2.0.4/htmx.min.js";
 /// SRI hash of [`HTMX_URL`] (`openssl dgst -sha384 -binary | base64`).
@@ -251,6 +253,9 @@ pub fn back_office(s: &PageState, staff: &CurrentStaff, title: &str, body: Marku
                 @if let Some((ok, text)) = &staff.flash { (flash(&Flash { ok: *ok, text })) }
                 (body)
             }
+        }
+        @if staff.assistant && !staff.path.starts_with(crate::modules::assistant::PAGE) {
+            (crate::modules::assistant::dock(&t("assistant.dock"), &staff.path))
         }
     };
     document(&brand, title, "office", Some(staff.csrf_token()), inner)

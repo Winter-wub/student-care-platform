@@ -170,6 +170,7 @@ impl DeploymentBuilder {
                 status,
                 app_links,
                 settings: collected.settings.into(),
+                assistant: collected.assistant,
             }),
         })
     }
@@ -198,6 +199,7 @@ struct Collected {
     app_links: Vec<(&'static str, crate::module::AppLinkSpec)>,
     settings: Vec<crate::module::SettingSpec>,
     status: Vec<(&'static str, crate::module::StatusSpec)>,
+    assistant: crate::modules::assistant::Registered,
 }
 
 impl Default for Collected {
@@ -220,6 +222,7 @@ impl Default for Collected {
             app_links: Vec::new(),
             settings: Vec::new(),
             status: Vec::new(),
+            assistant: Default::default(),
         }
     }
 }
@@ -286,6 +289,7 @@ impl Collected {
         self.app_links
             .extend(r.app_links.into_iter().map(|l| (module, l)));
         crate::module::absorb_settings(&mut self.settings, r.settings)?;
+        self.assistant.absorb(module, r.assistant)?;
         self.migrations.extend(r.migrations);
         if !r.mini_app_paths.is_empty() {
             self.mini_app_users.push(module);
@@ -314,6 +318,7 @@ impl Collected {
             }
         }
         self.check_prefixes()?;
+        self.assistant.check(known)?;
         for module in &self.mini_app_users {
             if let Some(c) = channels.iter().find(|c| c.mini_app().is_none()) {
                 return Err(BuildError::MiniAppUnavailable {

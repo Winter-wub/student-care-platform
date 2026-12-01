@@ -45,6 +45,7 @@ Administrator = [
     "announcements.view", "announcements.send", "announcements.retract",
     "fees.import",
     "reminders.send",
+    "assistant.use", "assistant.manage",
 ]
 Officer = [
     "kernel.student.view", "kernel.student.edit",

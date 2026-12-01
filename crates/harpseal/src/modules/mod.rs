@@ -3,3 +3,4 @@
 //! customer Modules.
 
 pub mod announcements;
+pub mod assistant;

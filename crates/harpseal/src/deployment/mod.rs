@@ -80,6 +80,8 @@ struct Registry {
     app_links: Vec<crate::kernel::app::AppLink>,
     /// Module settings, in registration order (#75).
     settings: Arc<[crate::module::SettingSpec]>,
+    /// Help articles and tools for the Assistant.
+    assistant: crate::modules::assistant::Registered,
 }
 
 /// One registered route's handler.
@@ -214,6 +216,11 @@ impl Deployment {
         resolve_prefix(&self.registry.action_prefixes, action.as_str())
     }
 
+    /// Every back-office upload route (#46).
+    pub(crate) fn uploads(&self) -> &[crate::module::UploadSpec] {
+        &self.registry.uploads
+    }
+
     /// The columns declared for the upload route at `path` (#127).
     pub(crate) fn upload_columns(&self, path: &str) -> Option<&'static [crate::UploadColumn]> {
         let u = self.registry.uploads.iter();
@@ -236,6 +243,11 @@ impl Deployment {
     /// The `/admin` home's status cards, sorted (#123).
     pub(crate) fn status_cards(&self) -> &[crate::module::StatusSpec] {
         &self.registry.status
+    }
+
+    /// What the Modules gave the Assistant.
+    pub(crate) fn assistant_parts(&self) -> &crate::modules::assistant::Registered {
+        &self.registry.assistant
     }
 
     /// The Mini App home's links, sorted (#72).

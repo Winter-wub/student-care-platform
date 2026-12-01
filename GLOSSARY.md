@@ -180,3 +180,13 @@ _Avoid_: config, option, preference
 
 **Fake Channel** (ช่องทางจำลอง):
 An in-memory Channel adapter used in tests and demos; it must pass the same contract tests as real Channels. It is dev-only: outside dev mode the Core refuses all its traffic, and it never belongs in production.
+
+### Assistant
+
+**Assistant** (ผู้ช่วย AI):
+An AI model Staff ask in the back office, through the dock on every page or `/admin/assistant`. It answers how-to questions from Help Articles. It is switched off until an Administrator turns it on, and it runs on a model the Deployment provides (Cloudflare Workers AI by default). It never decides anything about a Student: any change it proposes needs a Staff member to confirm it.
+_Avoid_: chatbot, bot (the bot is what Students talk to), AI agent
+
+**Help Article** (บทความช่วยเหลือ):
+One how-to the Assistant answers from: the Core's own, one per upload page listing its columns, or a Module's (a Deployment's learning-center lessons). An article may require a Permission, and Staff without it never see it.
+_Avoid_: FAQ (that is what Students read), manual page, document
