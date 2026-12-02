@@ -62,6 +62,13 @@ pub(crate) const DEFAULTS: &[E] = th_en![
         "We use your student ID, name, email and chat account only to verify you, send news and provide student services."
     ),
     ("kernel.consent.accept", "ยอมรับ", "Accept"),
+    // The decline button on the Card before the Link, and the answer to it.
+    ("kernel.consent.decline", "ยังไม่ผูกบัญชี", "Not now"),
+    (
+        "kernel.consent.declined_reply",
+        "ยังไม่ได้ผูกบัญชีครับ คุณผูกบัญชีภายหลังได้ทุกเมื่อ โดยส่งข้อความหรือกดเมนู และยังติดต่อหน่วยงานผ่านช่องทางปกติได้ตามเดิม",
+        "Your account is not linked. You can link it at any time by sending a message or using the Menu, and you can still reach the office the usual ways."
+    ),
     ("kernel.consent.read_full", "อ่านฉบับเต็ม", "Read in full"),
     // Shown instead of the Mini App button on a Channel without a Mini App.
     (

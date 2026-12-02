@@ -796,6 +796,34 @@ Like Role and Locale labels, these texts are not on the Texts page (a
 saved edit would not show there): change them in `[texts]`. A key with
 no name after `tag.` is refused at build (`UnknownText`).
 
+## The Consent Card and declining it
+
+Before the Link, the Consent Card has three buttons: accept
+(`kernel.consent.accept`), decline (`kernel.consent.decline`, default
+"ยังไม่ผูกบัญชี") and "read in full" (`kernel.consent.read_full`; a Channel
+without a Mini App shows `kernel.consent.read_full_hint` in the body
+instead). Set the wording for your Deployment in `[texts]`:
+
+```toml
+[texts.th]
+"kernel.consent.accept" = "ยินยอมและผูกบัญชี LINE"
+"kernel.consent.decline" = "ยังไม่ผูกบัญชี"
+"kernel.consent.declined_reply" = "ยังไม่ได้ผูกบัญชี ผูกภายหลังได้โดยกดเมนู และยังติดต่อวิทยาลัยผ่านช่องทางปกติได้"
+```
+
+Decline answers `kernel.consent.declined_reply` and records nothing: no
+Link, no Consent, no audit row or Security Event. The Menu stays locked,
+and the account's next message or the locked Menu's start entry shows the
+Card again. The button stays in the chat, so it also works after an accept
+that has not reached a Link: the open code is cancelled and the acceptance
+forgotten.
+
+The Cards a linked account gets (a new notice version, a Manual Link) have
+no decline button, and an old one pressed after the Link changes nothing.
+They share `kernel.consent.accept`, so choose a label that also reads well
+there. As privacy notice texts, saving these keys on the Texts page needs
+`kernel.setting.edit` too (see [back office](back-office.md)).
+
 ## A Module's back-office pages: navigation group and home card
 
 Every back-office page shares the Core shell (#123): a skip link to the

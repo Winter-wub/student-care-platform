@@ -20,7 +20,10 @@ async fn happy_path(profile: FakeProfile) {
         panic!("{seen:?}")
     };
     assert_eq!(card.title, "ประกาศความเป็นส่วนตัว");
-    assert_eq!(actions_of(&seen[1]), ["kernel.consent.accept"]);
+    assert_eq!(
+        actions_of(&seen[1]),
+        ["kernel.consent.accept", "kernel.consent.decline"]
+    );
     assert!(
         card.buttons
             .iter()
@@ -139,7 +142,8 @@ async fn the_card_says_where_to_read_without_a_mini_app() {
     let Message::Card(card) = &seen[1] else {
         panic!("{seen:?}")
     };
-    assert_eq!(card.buttons.len(), 1);
+    // Accept and decline; the notice is a line in the body.
+    assert_eq!(card.buttons.len(), 2);
     assert!(card.body.contains("/notice"));
 }
 

@@ -5,6 +5,7 @@
 //! ```text
 //! new ─Follow/any─▶ awaiting_consent ─accept─▶ awaiting_student_id
 //!     ─valid id─▶ awaiting_otp ─right code─▶ linked
+//! any state before the Link ─decline─▶ awaiting_consent (nothing recorded)
 //! linked ─notice version changed─▶ awaiting_reconsent ─accept─▶ linked
 //! linked ─unlink─▶ awaiting_student_id (Consent kept)
 //! linked ─Staff revoke (kernel::links)─▶ awaiting_student_id (Consent kept)
@@ -18,11 +19,11 @@
 //!
 //! Each Inbound gets one batch of answers (one reply token); warnings to
 //! other accounts go as Pushes afterwards. Kernel Actions:
-//! `kernel.consent.accept`, `kernel.link.start` (the locked Menu's
-//! "เริ่มใช้งาน" entry: a Deployment passes it to channels with their own
-//! locked Menu, e.g. `LineConfig::with_locked_menu`; it behaves like a
-//! Follow), `kernel.otp.resend`, `kernel.otp.cancel`, `kernel.link.unlink`
-//! (+ `_confirm` / `_keep`).
+//! `kernel.consent.accept`, `kernel.consent.decline`, `kernel.link.start`
+//! (the locked Menu's "เริ่มใช้งาน" entry: a Deployment passes it to channels
+//! with their own locked Menu, e.g. `LineConfig::with_locked_menu`; it
+//! behaves like a Follow), `kernel.otp.resend`, `kernel.otp.cancel`,
+//! `kernel.link.unlink` (+ `_confirm` / `_keep`).
 
 mod account;
 mod claim;
@@ -47,6 +48,8 @@ pub(crate) use consent::consent_card;
 pub(crate) mod actions {
     /// Accept the Consent Card.
     pub(crate) const CONSENT_ACCEPT: &str = "kernel.consent.accept";
+    /// Decline the Consent Card before the Link.
+    pub(crate) const CONSENT_DECLINE: &str = "kernel.consent.decline";
     /// The locked Menu's start entry; same as a Follow.
     pub(crate) const START: &str = "kernel.link.start";
     /// Send a new code.
@@ -140,6 +143,9 @@ async fn prelink(t: &mut Turn<'_>, input: Input) -> Result<()> {
     let accept = |a: &ActionId| a.as_str() == actions::CONSENT_ACCEPT;
     match (t.acct.state.as_str(), input) {
         (_, Input::Start) => consent::offer(t, true).await,
+        (_, Input::Action(a)) if a.as_str() == actions::CONSENT_DECLINE => {
+            consent::decline(t).await
+        }
         ("new" | "awaiting_consent", Input::Action(a)) if accept(&a) => {
             consent::accept_before_link(t).await
         }
