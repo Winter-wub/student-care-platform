@@ -29,6 +29,9 @@ pub(crate) struct HelpColumn {
     /// The column may also be left out of the file (#154: the roster's
     /// reader keeps what is stored in it); a Module's reader may not.
     pub(crate) may_omit: bool,
+    /// A `required` column whose cells may still be blank (the roster
+    /// warns about them): it reads "column required", not "required".
+    pub(crate) blank_ok: bool,
 }
 
 /// The help panel's body (no card): the file rules, the columns and the
@@ -63,7 +66,9 @@ pub(crate) fn upload_panel(
                     @for c in columns {
                         li {
                             span class="name code-head" { (c.header) }
-                            @if c.required {
+                            @if c.required && c.blank_ok {
+                                span class="chip" { (t("kernel.upload.required_column")) }
+                            } @else if c.required {
                                 span class="chip" { (t("kernel.upload.required")) }
                             } @else if c.may_omit {
                                 span class="chip quiet" { (t("kernel.upload.optional_omit")) }
@@ -120,6 +125,7 @@ pub fn upload_help(s: &PageState, staff: &CurrentStaff, path: &str) -> Markup {
             required: c.required,
             example: c.example.to_string(),
             may_omit: false,
+            blank_ok: false,
         })
         .collect();
     // The template is served behind the upload's Permission: no link for

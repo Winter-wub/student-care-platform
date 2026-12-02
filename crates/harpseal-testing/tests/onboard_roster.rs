@@ -74,8 +74,12 @@ async fn the_upload_form_has_the_columns_rules_and_template_beside_it() {
     let programme = column(&help, "หลักสูตร");
     assert!(programme.contains("MSC, MSC-Intl") && programme.contains("ตัวอย่าง:"));
     assert!(column(&help, "เกรดเฉลี่ย").contains("ไม่ใส่คอลัมน์ก็ได้"));
-    // A required attribute is still required.
-    assert!(column(&help, "ชั้นปี").contains("ต้องมีค่า"));
+    // A required attribute's column must be there; a blank cell imports,
+    // and so does a blank email.
+    let year = column(&help, "ชั้นปี");
+    assert!(year.contains("ต้องมีคอลัมน์"), "{year}");
+    assert!(year.contains("นับว่าข้อมูลไม่ครบ"), "{year}");
+    assert!(email.contains("นับว่าข้อมูลไม่ครบ"), "{email}");
     assert!(
         help.contains("href=\"/admin/roster/template.csv\" download"),
         "{help}"

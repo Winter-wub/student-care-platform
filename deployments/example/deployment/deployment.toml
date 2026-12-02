@@ -113,6 +113,10 @@ lock_minutes = 30
 [roster]
 modes        = ["full", "upsert"]
 default_mode = "upsert"
+# A row with no email or no required attribute (a year level) imports with a
+# warning, and the Student shows as having missing data. To refuse the file
+# instead, or to refuse a malformed email: blocking = ["missing_email",
+# "missing_required", "invalid_email"]
 student_code = "รหัสนักศึกษา"
 display_name = "ชื่อ-สกุล"
 email        = "อีเมล"

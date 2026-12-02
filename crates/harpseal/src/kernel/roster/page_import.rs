@@ -88,7 +88,11 @@ fn full(v: &View<'_>, imp: &Import, wrong: bool, head: Option<&super::diff::Head
         @match imp.state.as_str() {
             "previewed" => (super::page_preview::preview(v, imp, wrong, head)),
             "failed" => (failed(v, imp)),
-            _ => { (progress(v, imp)) (problems::warnings_card(v, imp)) }
+            _ => {
+                (progress(v, imp))
+                (super::incomplete::card(v, imp))
+                (problems::warnings_card(v, imp))
+            }
         }
         @if v.staff.can(IMPORT) && super::stuck::may_mark_failed(imp, v.s.services.now_ms()) {
             form method="post" action=(format!("{BASE}/{}/fail", imp.id)) {

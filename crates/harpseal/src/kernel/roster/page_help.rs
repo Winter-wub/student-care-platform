@@ -32,7 +32,10 @@ pub(super) fn columns(v: &View<'_>, roster: &RosterConfig) -> Vec<HelpColumn> {
         required,
         example,
         may_omit: !required,
+        blank_ok: false,
     };
+    // A blank cell that imports, but leaves the Student incomplete.
+    let gap = |holds: &str| format!("{holds} ({})", v.t("kernel.roster.blank_incomplete"));
     let mut rows = vec![
         col(
             &roster.student_code,
@@ -54,6 +57,9 @@ pub(super) fn columns(v: &View<'_>, roster: &RosterConfig) -> Vec<HelpColumn> {
             v.t("kernel.upload.example_email"),
         ),
     ];
+    if !roster.blocks("missing_email") {
+        rows[2].holds = gap(&rows[2].holds);
+    }
     if let Some(l) = &roster.locale {
         let tag = v.s.config.default_locale.0.clone();
         rows.push(col(&l.column, "kernel.students.locale", false, tag));
@@ -103,14 +109,22 @@ pub(super) fn columns(v: &View<'_>, roster: &RosterConfig) -> Vec<HelpColumn> {
             holds = format!("{holds} ({})", fill(&v.t(key), &[("condition", &c)]));
         }
         // An empty optional attribute that `[roster] blocking` refuses is
-        // required too, header and value (#154).
-        let required = !a.optional || roster.blocks("empty_attribute");
+        // required too, header and value (#154). A required attribute's
+        // column must be there, but a blank cell may only warn.
+        let all = roster.blocks("empty_attribute");
+        // `required` is about the column (the refused-header page groups by
+        // it); `blank_ok` about its cells.
+        let warns = !a.optional && !roster.blank_refused(key, a);
+        if warns {
+            holds = gap(&holds);
+        }
         rows.push(HelpColumn {
             header: a.column.clone(),
             holds,
-            required,
+            required: !a.optional || all,
             example: example(a),
-            may_omit: !required,
+            may_omit: a.optional && !all,
+            blank_ok: warns,
         });
     }
     rows

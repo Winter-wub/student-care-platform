@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
+use super::incomplete::Incomplete;
 use super::validate::{Problem, Record};
 use crate::config::RosterConfig;
 use crate::message::Locale;
@@ -142,6 +143,9 @@ pub(crate) struct Warned {
     pub(crate) classes: BTreeMap<String, u64>,
     /// The warnings kept, at most `MAX_PROBLEMS`, in file order.
     pub(crate) problems: Vec<Problem>,
+    /// The rows with missing data, counted over every warning.
+    #[serde(skip_serializing_if = "Incomplete::is_empty")]
+    pub(crate) incomplete: Incomplete,
 }
 
 impl Warned {
@@ -149,6 +153,7 @@ impl Warned {
         Self {
             total: super::warnings::total(&warnings),
             classes: super::warnings::classes(&warnings),
+            incomplete: Incomplete::of(&warnings),
             problems: super::warnings::kept(warnings),
         }
     }

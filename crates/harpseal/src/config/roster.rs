@@ -17,7 +17,7 @@
 //! # deliberate choice), else the only mode listed.
 //! modes        = ["full", "upsert"]
 //! default_mode = "upsert"
-//! # Warning classes that block the file (#71): `missing_email`,
+//! # Warning classes that block the file (#71): `missing_email`, `missing_required`,
 //! # `invalid_email`, `duplicate_email`, `empty_attribute`. Default: none.
 //! blocking     = ["invalid_email"]
 //! # A Student whose `status` attribute is one of these is left (พ้นสภาพ):
@@ -86,10 +86,12 @@ pub struct RosterConfig {
     /// is built, for a config made in code too.
     pub default_mode: String,
     /// Warning classes this Deployment makes blocking (#71): `missing_email`,
+    /// `missing_required` (a blank cell of a required attribute),
     /// `invalid_email`, `duplicate_email`, `empty_attribute`. A file with one
     /// is refused like one with a malformed id. Default: none, so each only
     /// warns, except `empty_attribute` (a blank optional attribute cell),
-    /// which since #134 raises nothing unless listed here.
+    /// which since #134 raises nothing unless listed here. See
+    /// [`RosterConfig::blank_refused`] for blank required cells.
     pub blocking: Vec<String>,
     /// The attribute values that make a Student left (พ้นสภาพ):
     /// `left_when = { status = ["dismissed"] }`, one `enum` attribute and
@@ -132,10 +134,11 @@ impl Default for RosterConfig {
 
 /// The problem classes of a roster file that only warn unless the
 /// Deployment lists them in `blocking` (#71). Every other
-/// problem (an empty or malformed id, a duplicate id, an unreadable value,
-/// a required value missing) always blocks.
-pub const WARNING_CLASSES: [&str; 4] = [
+/// problem (an empty or malformed id, a duplicate id, an empty name, an
+/// unreadable value, a value off its type, list or range) always blocks.
+pub const WARNING_CLASSES: [&str; 5] = [
     "missing_email",
+    "missing_required",
     "invalid_email",
     "duplicate_email",
     "empty_attribute",
@@ -197,10 +200,10 @@ pub struct AttributeSpec {
     /// and filters keep the value.
     #[serde(default)]
     pub value_labels: BTreeMap<String, BTreeMap<String, String>>,
-    /// May be empty. Default `false`: a required attribute. A required
-    /// attribute must have a value in every roster row and whenever Staff
-    /// edit that field; the edit form re-checks only the fields Staff
-    /// changed, so a Student stored without it can still be edited.
+    /// May be empty. Default `false`: a required attribute. A roster row
+    /// without it imports with a `missing_required` warning
+    /// ([`RosterConfig::blank_refused`]). Staff cannot empty it on the edit
+    /// form, which re-checks only the fields Staff changed.
     #[serde(default)]
     pub optional: bool,
     /// A required attribute that may be empty for some Students (a year

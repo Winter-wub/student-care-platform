@@ -44,6 +44,7 @@ pub(crate) use crate::sheet::csv;
 pub(crate) mod file;
 mod finish;
 mod header_hint;
+mod incomplete;
 mod intake;
 mod job;
 mod keep;

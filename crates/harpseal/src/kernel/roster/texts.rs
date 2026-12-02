@@ -66,6 +66,11 @@ pub(crate) const DEFAULTS: &[E] = th_en![
     ("kernel.roster.holds", "ข้อมูล", "Holds"),
     ("kernel.roster.optional", "เว้นว่างได้", "May be empty"),
     (
+        "kernel.roster.blank_incomplete",
+        "ถ้าเว้นว่าง แถวยังนำเข้าได้ แต่นับว่าข้อมูลไม่ครบ",
+        "a blank cell imports, but counts as missing data"
+    ),
+    (
         "kernel.roster.optional_when",
         "เว้นว่างได้เมื่อ {condition}",
         "may be empty when {condition}"

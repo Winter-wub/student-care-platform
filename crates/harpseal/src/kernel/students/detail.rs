@@ -70,6 +70,11 @@ async fn body(v: &View<'_>, row: &StudentRow, open_picker: bool) -> Result<Marku
         None
     };
     let can_edit = v.staff.can("kernel.student.edit");
+    let missing = super::missing::of(
+        row.fields.email.as_deref(),
+        &row.fields.attributes,
+        &v.s.config.roster,
+    );
     let base = format!("/admin/students/{}", row.id);
     let no_value = v.t("kernel.students.no_value");
     let shown = |val: String| {
@@ -87,6 +92,12 @@ async fn body(v: &View<'_>, row: &StudentRow, open_picker: bool) -> Result<Marku
         p { a class="back" href="/admin/students" { "← " (v.t("kernel.students.back")) } }
         h1 { (row.fields.display_name) " " (v.status_chip(&row.status)) (badge("status")) }
         p class="code id" { (row.code) }
+        @if !missing.is_empty() {
+            div class="card" id="student-missing" {
+                p { (v.missing_badge(&missing)) }
+                p class="muted" { (v.t("kernel.students.missing_help")) }
+            }
+        }
         div class="cols" {
             div {
                 section class="card" {

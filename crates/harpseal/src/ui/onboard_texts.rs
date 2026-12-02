@@ -52,6 +52,8 @@ pub(crate) const TEXTS: &[E] = &[
     E::new("kernel.upload.columns", "en", "Columns"),
     E::new("kernel.upload.required", "th", "ต้องมีค่า"),
     E::new("kernel.upload.required", "en", "Required"),
+    E::new("kernel.upload.required_column", "th", "ต้องมีคอลัมน์"),
+    E::new("kernel.upload.required_column", "en", "Column required"),
     E::new("kernel.upload.optional", "th", "เว้นว่างได้"),
     E::new("kernel.upload.optional", "en", "May be empty"),
     // The roster's reader also takes a file without such a column (#154).

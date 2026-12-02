@@ -84,10 +84,10 @@ async fn an_enum_value_off_the_list_is_refused() {
 }
 
 #[tokio::test]
-async fn a_required_attribute_left_empty_is_refused() {
+async fn a_value_off_its_type_is_refused_and_a_blank_one_only_warns() {
     let file = csv_lines(&["68000001,นก,,,,MSC,,", "68000002,ปลา,,,,MSC,สอง,"]);
     let (_, _, report) = refused("a.csv", &file).await;
-    assert!(report.contains("2,ชั้นปี,ต้องมีค่า"), "{report}");
+    assert!(report.contains("2,ชั้นปี,ไม่มีค่าในช่องนี้"), "{report}");
     assert!(report.contains("3,ชั้นปี,ต้องเป็นจำนวนเต็ม"), "{report}");
 }
 
