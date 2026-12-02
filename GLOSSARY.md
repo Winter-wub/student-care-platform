@@ -74,7 +74,7 @@ _Avoid_: authentication, login, registration
 A swappable way of doing Verification, such as email OTP. Chosen per Deployment.
 
 **Consent** (ความยินยอม):
-The record that a Student accepted a given version of the Deployment's privacy notice, when, and through which Channel Account. The notice is shown before Verification; the acceptance is recorded once Verification identifies the Student, and counts for every Channel. Asked again when the notice version changes.
+The record that a Student accepted a given version of the Deployment's privacy notice, when, and through which Channel Account. The notice is shown before Verification; the acceptance is recorded once Verification identifies the Student, and counts for every Channel. Asked again when the notice version changes. A Student may decline before the Link: nothing is linked or recorded, and the Card is shown again when they next write.
 
 **Security Event** (เหตุการณ์ความปลอดภัย):
 A record of a suspicious act around Verification or data access, such as an OTP lockout or a request to see another Student's data, shown to Staff. It also records an Inbound event the system failed to handle, so a lost message is never silent.

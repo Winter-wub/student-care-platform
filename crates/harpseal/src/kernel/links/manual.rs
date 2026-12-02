@@ -122,7 +122,7 @@ pub async fn manual_link(
         } else {
             "kernel.consent.title"
         };
-        msgs.push(flow::consent_card(d, &texts, channel, title)?);
+        msgs.push(flow::consent_card(d, &texts, channel, title, false)?);
         None
     };
     let notified = notify(d, &to, menu, msgs, &student.locale).await;

@@ -1,6 +1,8 @@
 //! The Consent Card: before Verification (step 1–2) and again when the
 //! notice version changes for a linked Student (re-consent, with the
-//! triggering Action parked and replayed after accept).
+//! triggering Action parked and replayed after accept). Only the Card
+//! shown before the Link has a decline button: a linked account has no
+//! Link left to hold back.
 
 use super::account::{self, LinkRow};
 use super::{Input, Turn, actions, linked};
@@ -10,18 +12,24 @@ use crate::kernel::text::Texts;
 use crate::message::{ActionId, Button, Card, Message};
 use crate::port_types::Statement;
 
-/// The Card: summary, accept, and "read in full" as a Mini App button to
-/// `/notice` when the Channel `channel` has a Mini App, else a line in the
-/// body. Also Pushed by a Manual Link (`kernel::links`).
+/// The Card: summary, accept, decline when `decline` (the account has no
+/// Link yet), and "read in full" as a Mini App button to `/notice` when the
+/// Channel `channel` has a Mini App, else a line in the body. Also Pushed
+/// by a Manual Link (`kernel::links`), without decline.
 pub(crate) fn consent_card(
     d: &Deployment,
     texts: &Texts,
     channel: &str,
     title_key: &str,
+    decline: bool,
 ) -> Result<Message> {
     let mut body = texts.t("kernel.consent.notice");
     let accept = ActionId::new(actions::CONSENT_ACCEPT)?;
     let mut buttons = vec![Button::action(texts.t("kernel.consent.accept"), accept)];
+    if decline {
+        let id = ActionId::new(actions::CONSENT_DECLINE)?;
+        buttons.push(Button::action(texts.t("kernel.consent.decline"), id));
+    }
     let mini_app = d.channel(channel).is_some_and(|c| c.mini_app().is_some());
     if mini_app {
         buttons.push(Button::mini_app(
@@ -39,8 +47,8 @@ pub(crate) fn consent_card(
     }))
 }
 
-fn card(t: &Turn<'_>, title_key: &str) -> Result<Message> {
-    consent_card(t.d, &t.texts, t.from.channel.as_str(), title_key)
+fn card(t: &Turn<'_>, title_key: &str, decline: bool) -> Result<Message> {
+    consent_card(t.d, &t.texts, t.from.channel.as_str(), title_key, decline)
 }
 
 /// Step 1: (welcome Text +) Consent Card; any open claim is dropped. With
@@ -51,7 +59,7 @@ pub(super) async fn offer(t: &mut Turn<'_>, welcome: bool) -> Result<()> {
         t.say("kernel.flow.welcome");
         t.set_menu(None).await?;
     }
-    let card = card(t, "kernel.consent.title")?;
+    let card = card(t, "kernel.consent.title", true)?;
     t.out.push(card);
     t.acct.flow = Default::default();
     let cancel = vec![account::cancel_challenges(&t.acct.id)];
@@ -64,6 +72,18 @@ pub(super) async fn accept_before_link(t: &mut Turn<'_>) -> Result<()> {
     t.acct.flow.consent_version = Some(t.version.clone());
     t.say("kernel.link.ask_student_id");
     t.save("awaiting_student_id").await?;
+    Ok(())
+}
+
+/// Decline, from any state before the Link (the button stays in the chat,
+/// so it may be pressed after an accept): the remembered acceptance and any
+/// open claim are dropped and nothing is recorded. The account waits on the
+/// Card again, so its next Inbound shows it.
+pub(super) async fn decline(t: &mut Turn<'_>) -> Result<()> {
+    t.say("kernel.consent.declined_reply");
+    t.acct.flow = Default::default();
+    let cancel = vec![account::cancel_challenges(&t.acct.id)];
+    t.commit(cancel, "awaiting_consent").await?;
     Ok(())
 }
 
@@ -133,7 +153,7 @@ pub(super) async fn reconsent(t: &mut Turn<'_>, link: LinkRow, input: Input) -> 
             } else {
                 "kernel.consent.title"
             };
-            let card = card(t, title)?;
+            let card = card(t, title, false)?;
             t.out.push(card);
             t.save("awaiting_reconsent").await?;
             Ok(())
