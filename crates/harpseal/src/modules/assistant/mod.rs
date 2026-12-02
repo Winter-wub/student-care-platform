@@ -44,6 +44,8 @@
 //!
 //! Nothing here changes data.
 
+mod action;
+mod actions_kernel;
 mod data;
 mod help;
 mod help_auto;
@@ -53,6 +55,7 @@ mod model;
 mod pages;
 mod pages_parts;
 mod prompt;
+mod proposals;
 mod registry;
 mod run;
 mod store;
@@ -68,8 +71,13 @@ use std::sync::Arc;
 
 use axum::routing::{get, post};
 
+pub use action::{
+    ActionHandler, Applied, ApplyContext, AssistantAction, Change, MAX_CHANGES, PROPOSAL_TTL_MS,
+    Prepared, Proposal,
+};
 pub use data::{
-    AssistantTool, MAX_MODEL_CHARS, MAX_TABLE_ROWS, ToolContext, ToolHandler, ToolOutput, ToolTable,
+    AssistantTool, MAX_MODEL_CHARS, MAX_TABLE_ROWS, MAX_UNTRUSTED_CHARS, ToolContext, ToolHandler,
+    ToolOutput, ToolTable, untrusted,
 };
 pub(crate) use help::Contrib;
 pub use help::HelpArticle;
@@ -97,6 +105,9 @@ pub const MANAGE: &str = "assistant.manage";
 pub const ENABLED_KEY: &str = "assistant.enabled";
 /// Data tools on (phase P2; off by default).
 pub const DATA_KEY: &str = "assistant.data_enabled";
+/// Actions on (phase P3; off by default): the Assistant may propose
+/// changes for Staff to confirm.
+pub const ACTIONS_KEY: &str = "assistant.actions_enabled";
 /// Students named to the model by pseudonym (on by default).
 pub const PSEUDONYMS_KEY: &str = "assistant.pseudonymize";
 /// Monthly cap, whole US dollars.
@@ -169,6 +180,10 @@ impl Module for Assistant {
             "0002_data",
             include_str!("../../../migrations/assistant/0002_data.sql"),
         )
+        .migration(
+            "0003_proposals",
+            include_str!("../../../migrations/assistant/0003_proposals.sql"),
+        )
         .messages(texts::TEXTS)
         .setting(
             ENABLED_KEY,
@@ -185,6 +200,14 @@ impl Module for Assistant {
             MANAGE,
             "assistant.set.data",
             "assistant.set.data_help",
+        )
+        .setting(
+            ACTIONS_KEY,
+            SettingKind::Boolean,
+            "0",
+            MANAGE,
+            "assistant.set.actions",
+            "assistant.set.actions_help",
         )
         .setting(
             PSEUDONYMS_KEY,
@@ -220,6 +243,7 @@ impl Module for Assistant {
         )
         .job(JobSpec::scheduled(PRUNE, "23 3 * * *"), prune);
         tools_kernel::register(r);
+        actions_kernel::register(r);
         let m = self.model.clone();
         r.back_office_page_in(
             NavGroup::Daily,
@@ -238,7 +262,17 @@ impl Module for Assistant {
         .back_office(USE, "/assistant/notice", post(pages::notice))
         .back_office(USE, "/assistant/new", post(pages::new_conversation))
         .back_office(USE, "/assistant/ask", post(pages::ask_with(m.clone())))
-        .back_office(USE, "/assistant/step", post(pages::step_with(m)));
+        .back_office(USE, "/assistant/step", post(pages::step_with(m)))
+        .back_office(
+            USE,
+            "/assistant/proposals/{id}/confirm",
+            post(proposals::confirm),
+        )
+        .back_office(
+            USE,
+            "/assistant/proposals/{id}/cancel",
+            post(proposals::cancel),
+        );
     }
 }
 
@@ -273,6 +307,30 @@ pub(crate) async fn data_tools<'a>(
             .iter()
             .map(|(_, t)| t)
             .filter(|t| staff.can(t.permission))
+            .collect(),
+    }
+}
+
+/// The actions `staff` may have proposed now: none while
+/// `assistant.actions_enabled` is off, else those whose Permission they
+/// hold.
+pub(crate) async fn actions_for<'a>(
+    s: &'a crate::PageState,
+    staff: &crate::CurrentStaff,
+) -> Vec<&'a AssistantAction> {
+    let on = matches!(
+        s.settings().get(ACTIONS_KEY).await,
+        Ok(crate::SettingValue::Bool(true))
+    );
+    match on {
+        false => Vec::new(),
+        true => s
+            .deployment()
+            .assistant_parts()
+            .actions
+            .iter()
+            .map(|(_, a)| a)
+            .filter(|a| staff.can(a.permission))
             .collect(),
     }
 }

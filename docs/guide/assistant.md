@@ -1,6 +1,6 @@
 # The Assistant (AI help for Staff)
 
-The Assistant Module answers Staff questions in the back office, in Thai. Phase P1 answers "how do I …" from help articles. Phase P2 reads and summarises data through data tools, once an Administrator turns them on. See ADR-0012 for why it works this way.
+The Assistant Module answers Staff questions in the back office, in Thai. Phase P1 answers "how do I …" from help articles. Phase P2 reads and summarises data through data tools, and phase P3 proposes changes for Staff to confirm. Each phase is on only once an Administrator turns it on. See ADR-0012 for why it works this way.
 
 ## Add it to a Deployment
 
@@ -97,6 +97,28 @@ What the Core guarantees around a tool:
 - **The table never reaches the model.** The server draws it under the step (at most `MAX_TABLE_ROWS`, 50 rows), with the link to the full page. Keep `for_model` to counts, totals and aliases: past `MAX_MODEL_CHARS` (6,000 characters) the model reads "ask with narrower filters" instead.
 - **Audit.** Every call writes an `assistant.read` audit row: the tool, its arguments, the rows it returned and the conversation.
 - Handlers read through the Module's own functions with arguments they check. The model never writes SQL.
+
+## Actions (P3)
+
+With **ให้ผู้ช่วย AI เสนอการแก้ไขข้อมูลให้ยืนยัน** (`assistant.actions_enabled`, off by default) on, the model is also offered the actions whose Permission the asking Staff member holds. **An action never changes anything by itself:**
+
+1. The model calls the action. The Core runs only its `prepare`, which checks the arguments, reads what would change and returns a `Proposal`: a title, the changes (before → after, read from the database) and a note. `prepare` writes nothing.
+2. The Core stores the proposal and shows it in the conversation as a card it draws itself, never from the model's text, with **ยืนยัน** and **ยกเลิก**. The model reads only that the proposal waits for confirmation.
+3. **ยืนยัน** (`POST /admin/assistant/proposals/{id}/confirm`) runs `apply` only if all of these hold: the Staff member who asked confirms it, within 15 minutes (`PROPOSAL_TTL_MS`), once (a compare-and-set), with the actions still on and the action's Permission still held.
+4. `apply` writes through the same functions as the pages, as that Staff member, with a `RequestCtx` from `via_assistant(id)`. Every audit row then carries `"via": "assistant"` and the proposal id, and the audit page marks it **ผ่านผู้ช่วย AI**.
+
+A proposal lists at most `MAX_CHANGES` (20) changes; for more, Staff use the bulk pages. No action deletes anything.
+
+The Core has these actions:
+
+| Action | Permission | What confirming does |
+|---|---|---|
+| `tag_students` | `kernel.student.edit` | Adds or removes a manual Tag on up to 20 Students (`add_manual_tag` / `remove_manual_tag`) |
+| `draft_announcement` | `announcements.send` | Saves a **draft** (`create_draft`). Sending stays on the review page, where the reach is counted again |
+
+A Module adds its own with `ModuleRegistrar::assistant_action(AssistantAction::new(name, permission, description, schema, handler))`, where `handler` implements `ActionHandler { prepare, apply }`.
+
+**Prompt injection.** Text that people other than the asking Staff member wrote (a name from a roster file, an announcement, anything a Student typed) goes to the model wrapped with `untrusted(text)` as `{"untrusted_text": …}`, cut and cleaned, and the system prompt says it is data only. The real guards are structural, though. Whatever the model is talked into, it reads only what the Staff member may read. It can only propose, never write. The card shows what the database says will change. A large change is refused.
 
 ## Test it
 

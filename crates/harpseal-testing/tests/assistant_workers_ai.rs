@@ -104,3 +104,18 @@ async fn no_fallback_when_turned_off_and_another_model() {
     assert!(m.chat(&request()).await.is_err());
     assert_eq!(http.requests().len(), 1);
 }
+
+#[tokio::test]
+async fn an_empty_answer_goes_to_the_fallback() {
+    // A model that spent its whole answer thinking: no text, no tool call.
+    let http = RecordingHttp::default();
+    http.respond_with(200, answer(""));
+    http.respond_with(200, answer("ตอบจากตัวสำรอง"));
+    let r = ai(&http).chat(&request()).await.unwrap();
+    assert_eq!(r.model, DEFAULT_FALLBACK);
+    assert_eq!(r.text, "ตอบจากตัวสำรอง");
+    // Without a fallback it is a failure, never an empty answer.
+    let http = RecordingHttp::default();
+    http.respond_with(200, answer(""));
+    assert!(ai(&http).fallback(None).chat(&request()).await.is_err());
+}

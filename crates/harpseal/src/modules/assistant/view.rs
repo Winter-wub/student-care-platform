@@ -26,15 +26,29 @@ pub(crate) fn answer(text: &str, aliases: &Aliases) -> Markup {
     html! { div class="as-msg as-a" { (markdown(&unalias(text, aliases))) } }
 }
 
-/// What Staff see of tool steps: each note and its table and link.
-pub(crate) fn notes(steps: &[(String, Option<String>)]) -> Markup {
-    html! { @for (note, display) in steps { (step_view(note, display.as_deref())) } }
+/// The proposals of a conversation and the time, for their cards.
+pub(crate) struct Cards<'a> {
+    pub(crate) proposals: &'a [super::proposals::Stored],
+    pub(crate) now: i64,
+    /// The conversation's pseudonyms: notes and cards echo what the model
+    /// typed (a search query, a tag), so they are put back there too.
+    pub(crate) aliases: &'a Aliases,
 }
 
-fn step_view(note: &str, display: Option<&str>) -> Markup {
+/// What Staff see of tool steps: each note and its table, link or card.
+pub(crate) fn notes(steps: &[(String, Option<String>)], cards: &Cards<'_>) -> Markup {
+    html! { @for (note, display) in steps { (step_view(note, display.as_deref(), cards)) } }
+}
+
+fn step_view(note: &str, display: Option<&str>, cards: &Cards<'_>) -> Markup {
+    let proposal = display
+        .and_then(|d| serde_json::from_str::<serde_json::Value>(d).ok())
+        .and_then(|v| v["proposal"].as_str().map(str::to_string))
+        .and_then(|id| cards.proposals.iter().find(|p| p.id == id));
     html! {
-        @if !note.is_empty() { p class="as-note" { (note) } }
-        @if let Some(d) = display { (table(d)) }
+        @if !note.is_empty() { p class="as-note" { (unalias(note, cards.aliases)) } }
+        @if let Some(p) = proposal { (super::proposals::card(p, cards.now, cards.aliases)) }
+        @else if let Some(d) = display { (table(d)) }
     }
 }
 
@@ -132,12 +146,12 @@ pub(crate) fn conv_field(conv: &str, oob: bool) -> Markup {
 }
 
 /// A stored conversation, as it reads.
-pub(crate) fn log(msgs: &[Stored], aliases: &Aliases) -> Markup {
+pub(crate) fn log(msgs: &[Stored], aliases: &Aliases, cards: &Cards<'_>) -> Markup {
     html! {
         @for m in msgs {
             @match m.role.as_str() {
                 "user" => (question(&m.content)),
-                "tool" => (step_view(m.note.as_deref().unwrap_or(""), m.display.as_deref())),
+                "tool" => (step_view(m.note.as_deref().unwrap_or(""), m.display.as_deref(), cards)),
                 _ => @if m.tool_calls.is_none() && !m.content.trim().is_empty() {
                     (answer(&m.content, aliases))
                 },

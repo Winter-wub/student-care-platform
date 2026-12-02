@@ -87,6 +87,9 @@ async fn requests(cases: &[Case]) -> Vec<ChatRequest> {
     d.save_setting_as_system("assistant.data_enabled", "1", &ctx)
         .await
         .unwrap();
+    d.save_setting_as_system("assistant.actions_enabled", "1", &ctx)
+        .await
+        .unwrap();
     h.create_staff("all@sealbay.example", PASSWORD, &["Everything"])
         .await;
     let b = app.browser();

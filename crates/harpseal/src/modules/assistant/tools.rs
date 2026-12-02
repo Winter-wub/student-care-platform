@@ -59,10 +59,18 @@ impl Library {
 }
 
 /// The help tools and the data tools `data`, as the model sees them.
-pub(crate) fn specs(data: &[&super::data::AssistantTool]) -> Vec<ToolSpec> {
+pub(crate) fn specs(
+    data: &[&super::data::AssistantTool],
+    actions: &[&super::action::AssistantAction],
+) -> Vec<ToolSpec> {
     let data = data
         .iter()
-        .map(|t| ToolSpec::new(t.name, t.description, t.parameters.clone()));
+        .map(|t| ToolSpec::new(t.name, t.description, t.parameters.clone()))
+        .chain(
+            actions
+                .iter()
+                .map(|a| ToolSpec::new(a.name, a.description, a.parameters.clone())),
+        );
     let mut out = vec![
         ToolSpec::new(
             "search_help",

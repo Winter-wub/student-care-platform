@@ -190,3 +190,7 @@ _Avoid_: chatbot, bot (the bot is what Students talk to), AI agent
 **Help Article** (บทความช่วยเหลือ):
 One how-to the Assistant answers from: the Core's own, one per upload page listing its columns, or a Module's (a Deployment's learning-center lessons). An article may require a Permission, and Staff without it never see it.
 _Avoid_: FAQ (that is what Students read), manual page, document
+
+**Proposal** (รายการรอยืนยัน):
+A change the Assistant prepared but did not make, shown to the Staff member who asked as a card with what will change. Only their confirmation, within 15 minutes, makes it, as them; its audit rows say it came through the Assistant.
+_Avoid_: AI action, automatic change

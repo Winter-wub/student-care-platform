@@ -153,7 +153,13 @@ impl WorkersAi {
         }
         let json: Json = serde_json::from_str(&text)
             .map_err(|_| Error::Platform(format!("workers ai {model}: not JSON")))?;
-        parse_reply(model, &json)
+        let reply = parse_reply(model, &json)?;
+        // A model that spent the whole answer thinking returns nothing to
+        // show: a failure, so the fallback gets the request.
+        if reply.text.is_empty() && reply.tool_calls.is_empty() {
+            return Err(Error::Platform(format!("workers ai {model}: empty answer")));
+        }
+        Ok(reply)
     }
 }
 

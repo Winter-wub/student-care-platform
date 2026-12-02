@@ -91,6 +91,7 @@ impl HelpArticle {
 pub(crate) struct Contrib {
     pub(crate) help: Vec<HelpArticle>,
     pub(crate) tools: Vec<super::data::AssistantTool>,
+    pub(crate) actions: Vec<super::action::AssistantAction>,
 }
 
 impl ModuleRegistrar {
@@ -112,6 +113,16 @@ impl ModuleRegistrar {
     /// that are not a JSON Schema object and an undeclared Permission.
     pub fn assistant_tool(&mut self, t: super::data::AssistantTool) -> &mut Self {
         self.assistant.tools.push(t);
+        self
+    }
+
+    /// An action the Assistant may propose to Staff holding its
+    /// Permission (phase P3; see [`super::AssistantAction`]): only the
+    /// Staff member's confirmation on the card makes the change. `build()`
+    /// checks it as [`ModuleRegistrar::assistant_tool`] (a name unique
+    /// among tools and actions).
+    pub fn assistant_action(&mut self, a: super::action::AssistantAction) -> &mut Self {
+        self.assistant.actions.push(a);
         self
     }
 }

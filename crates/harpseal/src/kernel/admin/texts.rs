@@ -119,6 +119,11 @@ pub(super) const DEFAULTS: &[E] = th_en![
     ("kernel.admin.audit.after", "หลัง", "After"),
     ("kernel.admin.audit.changed", "เปลี่ยน", "changed"),
     (
+        "kernel.admin.audit.via_assistant",
+        "ผ่านผู้ช่วย AI",
+        "via the AI assistant"
+    ),
+    (
         "kernel.admin.audit.no_values",
         "รายการนี้ไม่มีค่าก่อนและหลัง",
         "This row has no before or after values"

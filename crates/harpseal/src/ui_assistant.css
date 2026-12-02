@@ -41,3 +41,11 @@ details.as-dock[open] { display: flex; flex-direction: column-reverse; }
 .as-history a[aria-current="page"] { font-weight: 600; }
 .as-usage { margin-top: var(--space-lg); }
 .as-notice p { margin: 0 0 var(--space-sm); }
+/* A data tool's table and an action's proposal card (P2, P3). */
+.as-table { overflow-x: auto; }
+.as-table table.rows, .as-proposal table.rows { font-size: .875rem; }
+.as-more, .as-link { font-size: .875rem; margin: var(--space-xs) 0 0; }
+.as-proposal { border: 1px solid var(--caution-edge); background: var(--attention-bg); }
+.as-proposal h3 { margin-top: 0; }
+.as-proposal .as-actions { display: flex; gap: var(--space-sm); justify-content: flex-start; }
+.as-proposal-status { margin: var(--space-sm) 0; }

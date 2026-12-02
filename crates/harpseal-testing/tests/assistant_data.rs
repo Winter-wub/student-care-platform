@@ -333,3 +333,43 @@ async fn missing_data_and_building_with_assistant_alone() {
         .build()
         .expect("builds without Announcements");
 }
+
+#[tokio::test]
+async fn pseudonyms_never_reach_staff_unreplaced() {
+    let w = world(true).await;
+    let b = ready(&w, "Counter").await;
+    w.model.tool("find_students", json!({"query": "สม"}));
+    // The model names a Student by pseudonym in its next call's arguments.
+    w.model.tool("find_students", json!({"query": "S2"}));
+    w.model
+        .text("- **S1** ปี 3\n- S2: ผูกบัญชีแล้ว\n1. [S1](/admin/students)");
+    let c = ask(&b, "หานักศึกษาชื่อสม").await;
+    step(&b, &c).await;
+    let second = step(&b, &c).await;
+    // The pseudonym in the arguments was looked up as the Student's id.
+    assert!(
+        second
+            .body
+            .contains("<td data-label=\"ชื่อ\">สมหญิง รักเรียน</td>"),
+        "{}",
+        second.body
+    );
+    assert!(!second.body.contains("S2"), "{}", second.body);
+    let answer = step(&b, &c).await;
+    for leak in ["S1", "S2"] {
+        assert!(!answer.body.contains(leak), "{leak} in {}", answer.body);
+    }
+    assert!(
+        answer.body.contains("<strong>สมชาย ใจดี (6501)</strong>"),
+        "{}",
+        answer.body
+    );
+    assert!(
+        answer
+            .body
+            .contains("<a href=\"/admin/students\">สมชาย ใจดี (6501)</a>")
+    );
+    let page = b.get(&format!("/admin/assistant?c={c}")).await;
+    let log = &page.body[page.body.find("assistant-log").unwrap()..];
+    assert!(!log.contains(">S1") && !log.contains(" S2"), "{log}");
+}
