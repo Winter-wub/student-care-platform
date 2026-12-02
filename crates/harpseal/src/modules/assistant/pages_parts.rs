@@ -71,13 +71,14 @@ pub(crate) fn chat(
     t: &dyn Fn(&str) -> String,
     conv: Option<&Conversation>,
     msgs: &[Stored],
+    aliases: &view::Aliases,
     page: Option<&str>,
 ) -> Markup {
     let id = conv.map_or("", |c| c.id.as_str());
     html! {
         div class="as-chat" {
             div id=(LOG_ID) class="as-log" aria-live="polite" {
-                (view::log(msgs))
+                (view::log(msgs, aliases))
                 @if turn::pending(msgs) && !id.is_empty() {
                     (view::pending(id, page, &t("assistant.thinking"), &t("assistant.continue")))
                 }
@@ -127,7 +128,7 @@ pub(crate) async fn usage(s: &PageState, staff: &CurrentStaff) -> Result<Option<
 }
 
 /// Percent-encodes everything but ASCII letters, digits and `-._~/`.
-fn urlencode(s: &str) -> String {
+pub(crate) fn urlencode(s: &str) -> String {
     s.bytes()
         .map(
             |b| match b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {

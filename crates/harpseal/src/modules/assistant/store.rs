@@ -25,6 +25,8 @@ pub(crate) struct Stored {
     pub(crate) tool_call_id: Option<String>,
     /// What Staff see of a tool step.
     pub(crate) note: Option<String>,
+    /// The table and link of a data tool step (JSON).
+    pub(crate) display: Option<String>,
 }
 
 fn text(r: &Rows, i: usize, c: &str) -> String {
@@ -97,7 +99,7 @@ pub(crate) async fn recent(s: &Services, staff: &str, limit: i64) -> Result<Vec<
 /// Every message of conversation `id`, in order.
 pub(crate) async fn messages(s: &Services, id: &str) -> Result<Vec<Stored>> {
     let q = Statement::new(
-        "SELECT seq, role, content, tool_calls, tool_call_id, note FROM assistant_message \
+        "SELECT seq, role, content, tool_calls, tool_call_id, note, display FROM assistant_message \
          WHERE conversation_id = ? ORDER BY seq",
     )
     .bind(id);
@@ -110,6 +112,7 @@ pub(crate) async fn messages(s: &Services, id: &str) -> Result<Vec<Stored>> {
             tool_calls: opt(&r, i, "tool_calls"),
             tool_call_id: opt(&r, i, "tool_call_id"),
             note: opt(&r, i, "note"),
+            display: opt(&r, i, "display"),
         })
         .collect())
 }
@@ -121,6 +124,7 @@ pub(crate) struct NewMessage<'a> {
     pub(crate) tool_calls: Option<String>,
     pub(crate) tool_call_id: Option<&'a str>,
     pub(crate) note: Option<&'a str>,
+    pub(crate) display: Option<String>,
 }
 
 impl<'a> NewMessage<'a> {
@@ -131,6 +135,7 @@ impl<'a> NewMessage<'a> {
             tool_calls: None,
             tool_call_id: None,
             note: None,
+            display: None,
         }
     }
 }
@@ -141,8 +146,8 @@ pub(crate) async fn append(s: &Services, id: &str, m: NewMessage<'_>) -> Result<
     let now = s.now_ms();
     let insert = Statement::new(
         "INSERT INTO assistant_message \
-         (id, conversation_id, seq, role, content, tool_calls, tool_call_id, note, created_at) \
-         SELECT ?, ?, coalesce(max(seq), 0) + 1, ?, ?, ?, ?, ?, ? \
+         (id, conversation_id, seq, role, content, tool_calls, tool_call_id, note, display, \
+         created_at) SELECT ?, ?, coalesce(max(seq), 0) + 1, ?, ?, ?, ?, ?, ?, ? \
          FROM assistant_message WHERE conversation_id = ?",
     )
     .bind(s.new_id()?)
@@ -152,6 +157,7 @@ pub(crate) async fn append(s: &Services, id: &str, m: NewMessage<'_>) -> Result<
     .bind(m.tool_calls)
     .bind(m.tool_call_id)
     .bind(m.note)
+    .bind(m.display)
     .bind(now)
     .bind(id);
     let touch = match m.role {
@@ -263,10 +269,59 @@ pub(crate) async fn prune(s: &Services, before_ms: i64, calls_before_ms: i64) ->
                 "DELETE FROM assistant_message WHERE conversation_id IN ({old})"
             ))
             .bind(before_ms),
+            Statement::new(format!(
+                "DELETE FROM assistant_alias WHERE conversation_id IN ({old})"
+            ))
+            .bind(before_ms),
             Statement::new("DELETE FROM assistant_conversation WHERE updated_at < ?")
                 .bind(before_ms),
             Statement::new("DELETE FROM assistant_call WHERE at < ?").bind(calls_before_ms),
         ])
         .await?;
-    Ok(r.get(1).map_or(0, |e| e.rows_affected))
+    Ok(r.get(2).map_or(0, |e| e.rows_affected))
+}
+
+/// The pseudonyms of conversation `id`: (alias, student id, name).
+pub(crate) async fn aliases(s: &Services, id: &str) -> Result<Vec<(String, String, String)>> {
+    let q = Statement::new(
+        "SELECT alias, student_code, name FROM assistant_alias WHERE conversation_id = ? \
+         ORDER BY length(alias), alias",
+    )
+    .bind(id);
+    let r = s.db.query(q).await?;
+    Ok((0..r.len())
+        .map(|i| {
+            (
+                text(&r, i, "alias"),
+                text(&r, i, "student_code"),
+                text(&r, i, "name"),
+            )
+        })
+        .collect())
+}
+
+/// Keeps new pseudonyms of conversation `id`.
+pub(crate) async fn add_aliases(
+    s: &Services,
+    id: &str,
+    added: &[(String, String, String)],
+) -> Result<()> {
+    if added.is_empty() {
+        return Ok(());
+    }
+    let stmts = added
+        .iter()
+        .map(|(alias, code, name)| {
+            Statement::new(
+                "INSERT OR IGNORE INTO assistant_alias (conversation_id, alias, student_code, name) \
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(alias.as_str())
+            .bind(code.as_str())
+            .bind(name.as_str())
+        })
+        .collect();
+    s.db.batch(stmts).await?;
+    Ok(())
 }

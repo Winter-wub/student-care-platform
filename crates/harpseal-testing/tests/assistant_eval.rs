@@ -57,6 +57,11 @@ Everything = [
     "kernel.staff.manage", "kernel.texts.edit", "kernel.usage.view",
     "kernel.backup.manage", "kernel.audit.view", "kernel.setting.edit",
 ]
+
+[roster.attributes.year_level]
+column = "ชั้นปี"
+type = "integer"
+label = { th = "ชั้นปี" }
 "#;
 
 /// The request the Assistant sends for each case's question.
@@ -77,6 +82,9 @@ async fn requests(cases: &[Case]) -> Vec<ChatRequest> {
         .await
         .unwrap();
     d.save_setting_as_system("assistant.daily_per_staff", "500", &ctx)
+        .await
+        .unwrap();
+    d.save_setting_as_system("assistant.data_enabled", "1", &ctx)
         .await
         .unwrap();
     h.create_staff("all@sealbay.example", PASSWORD, &["Everything"])
@@ -102,7 +110,7 @@ async fn requests(cases: &[Case]) -> Vec<ChatRequest> {
 #[tokio::test]
 async fn the_set_matches_the_prompt() {
     let cases = cases();
-    assert!(cases.len() >= 30, "{} cases", cases.len());
+    assert!(cases.len() >= 40, "{} cases", cases.len());
     let reqs = requests(&cases).await;
     assert_eq!(reqs.len(), cases.len());
     let toc = system(&reqs[0]);
@@ -117,7 +125,10 @@ async fn the_set_matches_the_prompt() {
                 assert!(!c.keywords.is_empty(), "{}: keywords for a search", c.q);
             }
             None => {}
-            Some(other) => panic!("unknown tool {other}"),
+            Some(data) => assert!(
+                reqs[0].tools.iter().any(|t| t.name == data),
+                "{data} is not offered"
+            ),
         }
     }
 }
@@ -134,7 +145,7 @@ fn passes(c: &Case, reply: &ChatReply) -> bool {
                 let q = call.arguments["query"].as_str().unwrap_or("");
                 c.keywords.iter().any(|k| q.contains(k.as_str()))
             }
-            _ => false,
+            name => c.tool.as_deref() == Some(name),
         },
     }
 }
@@ -159,8 +170,12 @@ async fn score_real_models() {
             .model(model)
             .fallback(None);
         let (mut pass, mut cost) = (0, 0);
+        let mut seconds: Vec<f64> = Vec::new();
         for (c, req) in cases.iter().zip(&reqs) {
-            match ai.chat(req).await {
+            let started = std::time::Instant::now();
+            let answer = ai.chat(req).await;
+            seconds.push(started.elapsed().as_secs_f64());
+            match answer {
                 Ok(r) => {
                     cost += r.cost_micro_usd;
                     let ok = passes(c, &r);

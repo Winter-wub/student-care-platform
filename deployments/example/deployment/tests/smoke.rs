@@ -36,8 +36,8 @@ async fn example_boots_runs_migrations_and_serves_notice() {
     // Nineteen Kernel migrations (#165: the texts Permission), the
     // Announcements Module's five (`0005_reack`: a new acknowledgement)
     // the Fees Module's three (#127: the uploader of each import) and the
-    // Assistant's one.
-    assert_eq!(applied.rows[0][0], harpseal::Value::Integer(28));
+    // Assistant's two.
+    assert_eq!(applied.rows[0][0], harpseal::Value::Integer(29));
 }
 
 #[test]

@@ -58,9 +58,12 @@ impl Library {
     }
 }
 
-/// The help tools, as the model sees them.
-pub(crate) fn specs() -> Vec<ToolSpec> {
-    vec![
+/// The help tools and the data tools `data`, as the model sees them.
+pub(crate) fn specs(data: &[&super::data::AssistantTool]) -> Vec<ToolSpec> {
+    let data = data
+        .iter()
+        .map(|t| ToolSpec::new(t.name, t.description, t.parameters.clone()));
+    let mut out = vec![
         ToolSpec::new(
             "search_help",
             "Search the back-office help articles (Thai). Use when no title in the table of \
@@ -83,7 +86,9 @@ pub(crate) fn specs() -> Vec<ToolSpec> {
                 "additionalProperties": false
             }),
         ),
-    ]
+    ];
+    out.extend(data);
+    out
 }
 
 /// What one tool call gave: the JSON the model reads and the line Staff
@@ -91,6 +96,8 @@ pub(crate) fn specs() -> Vec<ToolSpec> {
 pub(crate) struct Outcome {
     pub(crate) for_model: Json,
     pub(crate) note: String,
+    /// JSON of the table and link Staff see (data tools only).
+    pub(crate) display: Option<String>,
 }
 
 fn arg<'a>(call: &'a ToolCall, key: &str) -> &'a str {
@@ -123,6 +130,7 @@ pub(crate) fn run(lib: &Library, call: &ToolCall) -> Outcome {
             Outcome {
                 for_model: json!({ "results": found }),
                 note: format!("ค้นคู่มือ: {}", cut(q, NOTE_CHARS)),
+                display: None,
             }
         }
         "read_help" => {
@@ -136,16 +144,19 @@ pub(crate) fn run(lib: &Library, call: &ToolCall) -> Outcome {
                         "text": cut(&a.body, MAX_READ_CHARS),
                     }),
                     note: format!("อ่านคู่มือ: {}", a.title),
+                    display: None,
                 },
                 None => Outcome {
                     for_model: json!({ "error": "no such article; search_help first" }),
                     note: "อ่านคู่มือ: ไม่พบบทความ".into(),
+                    display: None,
                 },
             }
         }
         other => Outcome {
             for_model: json!({ "error": format!("unknown tool `{other}`") }),
             note: "เครื่องมือที่ไม่รู้จัก".into(),
+            display: None,
         },
     }
 }
