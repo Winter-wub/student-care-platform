@@ -133,6 +133,7 @@ fn the_preview_lists_leavers_by_code_with_their_links_and_caps_the_lists() {
     let valid = Valid {
         records: vec![listed],
         empty_email: 0,
+        no_email_absent: 0,
         warnings: Vec::new(),
     };
     let links = HashMap::from([

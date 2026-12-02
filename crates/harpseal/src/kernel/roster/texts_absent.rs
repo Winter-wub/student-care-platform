@@ -23,8 +23,8 @@ pub(crate) const DEFAULTS: &[E] = th_en![
     ),
     (
         "kernel.roster.absent_full",
-        "นำเข้าแบบทั้งทะเบียนก็ไม่ล้างค่าในคอลัมน์เหล่านี้ ถ้าต้องการล้างค่า ให้ใส่คอลัมน์ในไฟล์แล้วเว้นว่าง",
-        "A full import does not clear these columns either. To clear a value, put the column in the file and leave it empty"
+        "นำเข้าแบบทั้งทะเบียนก็ไม่ล้างค่าในคอลัมน์เหล่านี้ ช่องที่เว้นว่างก็ไม่ล้างค่าเช่นกัน ถ้าต้องการลบอีเมลหรือข้อมูลของนักศึกษา ให้แก้ที่หน้าของนักศึกษาคนนั้น",
+        "A full import does not clear these columns either, and neither does a blank cell. To remove a Student's email or another value, edit it on that Student's page"
     ),
     (
         "kernel.roster.absent_tags",

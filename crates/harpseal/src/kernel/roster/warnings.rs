@@ -52,14 +52,14 @@ impl Owner {
     /// Whether this Student still has the email after the import: not
     /// left (a listed Student comes back unless their status is held; an
     /// unlisted one goes in `full` mode unless held), and not given
-    /// another by the file.
-    fn keeps(&self, listed: bool, full: bool) -> bool {
+    /// another by the file (`replaced`; a blank cell gives none).
+    fn keeps(&self, listed: bool, replaced: bool, full: bool) -> bool {
         let stays_active = match (listed, self.status_held) {
             (true, false) => true,
             (true, true) => self.active,
             (false, held) => self.active && (!full || held),
         };
-        stays_active && (self.email_held || !listed)
+        stays_active && (self.email_held || !replaced)
     }
 }
 
@@ -71,6 +71,8 @@ pub(crate) struct Taken {
     /// Codes of Students whose email Staff set by hand: the file's value
     /// for them is not stored, so it is not compared.
     hand_set: HashSet<String>,
+    /// Codes of Students with an email stored.
+    with_email: HashSet<String>,
     full: bool,
 }
 
@@ -90,6 +92,7 @@ impl Taken {
             let Some(email) = e.fields.email.as_deref().filter(|m| !m.trim().is_empty()) else {
                 continue;
             };
+            out.with_email.insert(code.clone());
             let owner = Owner {
                 code: code.clone(),
                 active: e.fields.status == "active",
@@ -108,11 +111,24 @@ impl Taken {
         self.hand_set.contains(code)
     }
 
-    fn other_owner(&self, key: &str, code: &str, codes: &BTreeSet<&str>) -> bool {
+    /// Whether the Student `code` has an email stored, which a blank cell
+    /// or a left-out column keeps.
+    pub(crate) fn has_email(&self, code: &str) -> bool {
+        self.with_email.contains(code)
+    }
+
+    fn other_owner(
+        &self,
+        key: &str,
+        code: &str,
+        codes: &BTreeSet<&str>,
+        replaced: &BTreeSet<&str>,
+    ) -> bool {
         self.by_email.get(key).is_some_and(|owners| {
-            owners
-                .iter()
-                .any(|o| o.code != code && o.keeps(codes.contains(o.code.as_str()), self.full))
+            owners.iter().any(|o| {
+                let other = o.code.as_str();
+                other != code && o.keeps(codes.contains(other), replaced.contains(other), self.full)
+            })
         })
     }
 }
@@ -156,6 +172,7 @@ impl Emails {
         &self,
         taken: &Taken,
         codes: &BTreeSet<&str>,
+        replaced: &BTreeSet<&str>,
     ) -> Vec<(usize, usize, &str)> {
         let mut count: HashMap<&str, usize> = HashMap::new();
         for s in &self.seen {
@@ -163,7 +180,9 @@ impl Emails {
         }
         self.seen
             .iter()
-            .filter(|s| count[s.key.as_str()] > 1 || taken.other_owner(&s.key, &s.code, codes))
+            .filter(|s| {
+                count[s.key.as_str()] > 1 || taken.other_owner(&s.key, &s.code, codes, replaced)
+            })
             .map(|s| (s.index, s.row, s.sheet.as_str()))
             .collect()
     }

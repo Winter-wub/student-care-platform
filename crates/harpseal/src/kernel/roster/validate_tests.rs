@@ -1,5 +1,6 @@
 use super::*;
 use crate::kernel::roster::file::parse;
+use crate::kernel::roster::file::{FileError, HeaderMismatch};
 use crate::kernel::roster::test_config;
 use serde_json::json;
 

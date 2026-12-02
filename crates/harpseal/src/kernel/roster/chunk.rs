@@ -51,7 +51,7 @@ pub(super) async fn apply(cx: &JobContext, job: &Job, imp: &Import) -> Result<bo
     let mut dismissed = Vec::new();
     for rec in &records {
         let e = existing.get(&rec.code);
-        // A column the file leaves out keeps what is stored (#154).
+        // A column left out (#154) or a blank cell keeps what is stored.
         let rec = &*super::keep::resolve(e, rec);
         let (t, merge) = store::classify(&cx.config.roster, e, rec);
         tally.add(&t);

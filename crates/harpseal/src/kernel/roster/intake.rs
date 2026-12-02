@@ -80,23 +80,28 @@ pub(super) async fn read(
     if full && let Err(p) = hidden_roster_sheets(&skipped) {
         return Ok(with(Err(p)));
     }
-    // A file refused for what is in it never needs the Students.
+    // A file refused for what is in it never needs the Students, unless it
+    // also warns of a missing email: a blank cell keeps the stored one.
     let none = warnings::Taken::default();
-    let valid = match validate::validate_in(&rows.rows, config, &none, &absent) {
-        Ok(v) => v,
-        Err(p) => return Ok(with(Err(p))),
-    };
+    let first = validate::validate_in(&rows.rows, config, &none, &absent);
+    let warns_email = |p: &Problem| p.reason == "missing_email" && !p.severity.is_blocking();
+    if let Err(p) = &first
+        && !p.iter().any(warns_email)
+    {
+        return Ok(with(Err(p.clone())));
+    }
     // Now the emails Students already have: the file may only warn, or be
     // refused if the Deployment makes `duplicate_email` blocking.
     let existing = store::all_students(s).await?;
     let taken = warnings::Taken::of(&existing, full);
-    let valid = if existing.is_empty() {
-        valid
+    let checked = if existing.is_empty() {
+        first
     } else {
-        match validate::validate_in(&rows.rows, config, &taken, &absent) {
-            Ok(v) => v,
-            Err(p) => return Ok(with(Err(p))),
-        }
+        validate::validate_in(&rows.rows, config, &taken, &absent)
+    };
+    let valid = match checked {
+        Ok(v) => v,
+        Err(p) => return Ok(with(Err(p))),
     };
     // A full file with no rows would mark everyone left.
     if full && valid.records.is_empty() {

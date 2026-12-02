@@ -3,8 +3,10 @@
 //! problem is a warning when its class is one of
 //! `config::roster::WARNING_CLASSES` and the Deployment does not list it
 //! in `[roster] blocking` (#71): the row imports and the warning is shown
-//! in the preview. Pure: the `[roster]` mapping, `[student] id_pattern`
-//! and the emails of existing Students come in as arguments.
+//! in the preview. A blank cell that is allowed changes nothing: the
+//! record keeps the stored value ([`super::keep`]). Pure: the `[roster]`
+//! mapping, `[student] id_pattern` and the emails of existing Students
+//! come in as arguments.
 //! Student codes follow the chat flow's rule (`id_pattern`, or 4 to 20
 //! letters, digits or `-` when unset), so every imported Student can Link.
 
@@ -12,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Map;
 
-use super::file::{Absent, FileError, HeaderMismatch, Row, absent_in};
+use super::file::{Absent, Row, absent_in};
 use super::keep::Kept;
 use super::warnings::{self, Severity, Taken};
 use crate::config::{AttrError, DeploymentConfig};
@@ -32,7 +34,7 @@ pub(crate) const MAX_TAGS: usize = 20;
 /// unless they are the configured separator.
 const TAG_SEPARATORS: [char; 3] = [',', ';', '|'];
 
-pub(crate) use super::problem::Problem;
+pub(crate) use super::problem::{Problem, file_problems};
 
 /// One valid row: the Student it describes.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,8 +44,9 @@ pub(crate) struct Record {
     pub(crate) fields: StudentFields,
     /// Roster Tag names, deduplicated, in file order.
     pub(crate) tags: Vec<String>,
-    /// Fields whose column the row's sheet leaves out (#154). A listed
-    /// Student keeps what is stored in them ([`super::keep::resolve`]).
+    /// Fields the row does not give: no column (#154) or a blank cell. A
+    /// listed Student keeps what is stored in them
+    /// ([`super::keep::resolve`]).
     pub(crate) keep: Vec<Kept>,
 }
 
@@ -51,42 +54,14 @@ pub(crate) struct Record {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Valid {
     pub(crate) records: Vec<Record>,
-    /// Rows without an email (allowed: such Students need a Manual Link).
+    /// Rows with a blank email cell whose Student has none stored either
+    /// (allowed: such Students need a Manual Link).
     pub(crate) empty_email: usize,
+    /// Students left without an email because their sheet leaves the
+    /// column out (#154): new ones, and those with none stored.
+    pub(crate) no_email_absent: usize,
     /// The warnings of the file (#71), in file order; none is blocking.
     pub(crate) warnings: Vec<Problem>,
-}
-
-/// The report of a file that cannot be read at all.
-pub(crate) fn file_problems(e: &FileError) -> Vec<Problem> {
-    let whole = |reason: &str| vec![Problem::new(0, "", reason)];
-    match e {
-        FileError::Unsupported => whole("unsupported"),
-        FileError::NotUtf8 => whole("not_utf8"),
-        FileError::Csv(r) => vec![Problem::new(*r, "", "bad_csv")],
-        FileError::Xlsx => whole("bad_xlsx"),
-        FileError::Empty => whole("empty"),
-        FileError::OnlyHidden(sheets) => sheets
-            .iter()
-            .map(|s| Problem::new(0, "", "only_hidden").on(s))
-            .collect(),
-        FileError::TooManyRows => whole("too_many_rows"),
-        FileError::TooManyColumns => whole("too_many_columns"),
-        FileError::TooManySheets => whole("too_many_sheets"),
-        FileError::Headers(sheets) => sheets.iter().flat_map(header_problems).collect(),
-    }
-}
-
-fn header_problems(m: &HeaderMismatch) -> Vec<Problem> {
-    if let Some(reason) = m.whole {
-        return vec![Problem::new(0, "", reason).on(&m.sheet)];
-    }
-    let at = |h: &String, reason| Problem::new(m.row, h, reason).on(&m.sheet);
-    m.missing
-        .iter()
-        .map(|h| at(h, "missing_header"))
-        .chain(m.repeated.iter().map(|h| at(h, "repeated_header")))
-        .collect()
 }
 
 /// Checks every row; `Err` holds every problem found, warnings included.
@@ -132,7 +107,7 @@ pub(crate) fn validate_in(
     // Where each row's problems end in `sink.list`, to place the
     // duplicate-email warnings found after the loop in file order.
     let mut ends = Vec::with_capacity(rows.len());
-    let mut empty_email = 0;
+    let (mut empty_email, mut no_email_absent) = (0, 0);
     for row in rows {
         let (n, sheet) = (row.number(), row.sheet());
         let before = sink.list.len();
@@ -159,21 +134,30 @@ pub(crate) fn validate_in(
         let email = row.get(&roster.email);
         match email {
             // No column: the stored email stays, and a new Student has none.
-            None if !has(&roster.email) => keep.push(Kept::Email),
+            None if !has(&roster.email) => {
+                keep.push(Kept::Email);
+                no_email_absent += usize::from(!taken.has_email(code));
+            }
+            // A blank cell keeps the stored email too. It is a problem when
+            // that leaves the Student without one, or when `blocking` asks
+            // every row for an email.
             None => {
-                empty_email += 1;
-                sink.class(row, &roster.email, "missing_email");
+                keep.push(Kept::Email);
+                if roster.blocks("missing_email") || !taken.has_email(code) {
+                    empty_email += 1;
+                    sink.class(row, &roster.email, "missing_email");
+                }
             }
             Some(e) if !is_email(e) => sink.class(row, &roster.email, "invalid_email"),
             Some(e) => emails.add((records.len(), n, sheet), code, e, taken),
         }
         let locale = match &roster.locale {
             Some(l) => match row.get(&l.column) {
-                None if !has(&l.column) => {
+                // The default is for a new Student only.
+                None => {
                     keep.push(Kept::Locale);
                     default_locale.clone()
                 }
-                None => default_locale.clone(),
                 Some(v) if is_locale(v) => Locale(v.to_string()),
                 Some(_) => {
                     sink.bad(row, &l.column, "bad_locale");
@@ -205,6 +189,9 @@ pub(crate) fn validate_in(
             if tags.len() > MAX_TAGS {
                 sink.bad(row, &t.column, "too_many_tags");
             }
+            if tags.is_empty() {
+                keep.push(Kept::Tags);
+            }
         }
         let mut attributes = Map::new();
         // Attributes whose value is not known from this row: left out of
@@ -228,11 +215,16 @@ pub(crate) fn validate_in(
                 Ok(None) if row.unreadable().any(|(h, _, _)| h == spec.column) => {
                     unknown.insert(key);
                 }
-                Ok(None) if spec.condition().is_some() => blank_conditional.push(spec),
-                // A blank optional cell is fine (#134); a Deployment that
-                // lists `empty_attribute` in `[roster] blocking` refuses it.
-                Ok(None) if roster.blocks("empty_attribute") => blanks.add(sheet, &spec.column, n),
-                Ok(None) => {}
+                Ok(None) => {
+                    keep.push(Kept::Attribute(key.to_string()));
+                    if spec.condition().is_some() {
+                        blank_conditional.push(spec);
+                    } else if roster.blocks("empty_attribute") {
+                        // A blank optional cell is fine (#134) unless the
+                        // Deployment lists `empty_attribute` in `blocking`.
+                        blanks.add(sheet, &spec.column, n);
+                    }
+                }
                 Err(e) => {
                     unknown.insert(key);
                     sink.bad(row, &spec.column, attr_reason(e));
@@ -263,9 +255,16 @@ pub(crate) fn validate_in(
         });
     }
     let codes: BTreeSet<&str> = seen.keys().map(String::as_str).collect();
+    // The Students whose email the file replaces; the others keep theirs.
+    let replaced: BTreeSet<&str> = records
+        .iter()
+        .filter(|r| r.fields.email.is_some())
+        .map(|r| r.code.as_str())
+        .collect();
     let blocks = |class: &str| roster.blocks(class);
     // Latest row first, so an insert does not move the places still to come.
-    for (index, row, sheet) in emails.shared(taken, &codes).into_iter().rev() {
+    let shared = emails.shared(taken, &codes, &replaced);
+    for (index, row, sheet) in shared.into_iter().rev() {
         let r = &records[index];
         let p = Problem::new(row, &roster.email, "duplicate_email")
             .on(sheet)
@@ -275,7 +274,7 @@ pub(crate) fn validate_in(
             .insert(ends[index], p.with_severity(blocks("duplicate_email")));
     }
     sink.list.extend(blanks.problems(blocks("empty_attribute")));
-    sink.finish(records, empty_email)
+    sink.finish(records, empty_email, no_email_absent)
 }
 
 /// Where the problems of a file collect, and which of them block.
@@ -316,13 +315,19 @@ impl<'a> Sink<'a> {
     }
 
     /// `Ok` with the warnings when nothing blocks, else every problem.
-    fn finish(self, records: Vec<Record>, empty_email: usize) -> Result<Valid, Vec<Problem>> {
+    fn finish(
+        self,
+        records: Vec<Record>,
+        empty_email: usize,
+        no_email_absent: usize,
+    ) -> Result<Valid, Vec<Problem>> {
         if self.list.iter().any(|p| p.severity == Severity::Blocking) {
             return Err(self.list);
         }
         Ok(Valid {
             records,
             empty_email,
+            no_email_absent,
             warnings: self.list,
         })
     }

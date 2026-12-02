@@ -337,16 +337,12 @@ pub(super) fn preview(
     let mut tally = Tally::default();
     let mut listed = HashSet::new();
     let mut changes = Vec::new();
-    let mut no_email_absent = 0;
     let mut dismissed_linked = 0;
     for rec in &valid.records {
         listed.insert(rec.code.as_str());
         let e = existing.get(&rec.code);
-        // A column the file leaves out keeps what is stored (#154).
+        // A column left out (#154) or a blank cell keeps what is stored.
         let rec = &*super::keep::resolve(e, rec);
-        if rec.fields.email.is_none() && rec.keep.contains(&super::keep::Kept::Email) {
-            no_email_absent += 1;
-        }
         let (t, m) = store::classify(roster, e, rec);
         tally.add(&t);
         let mut change = diff::change(e, rec, &t, &m);
@@ -383,8 +379,8 @@ pub(super) fn preview(
         tally,
         will_become_left: left,
         kept_by_status,
-        empty_email: valid.empty_email as u64 + no_email_absent,
-        no_email_absent,
+        empty_email: (valid.empty_email + valid.no_email_absent) as u64,
+        no_email_absent: valid.no_email_absent as u64,
         active_before,
         warning: left * 5 > active_before || shrinking,
         // The leavers are in the stored head (#134), not in `counts`.

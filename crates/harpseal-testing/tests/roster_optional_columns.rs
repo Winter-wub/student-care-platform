@@ -56,12 +56,12 @@ async fn a_full_import_without_the_optional_columns_keeps_the_stored_values() {
         );
     }
     assert!(card.contains("คงค่าเดิม"), "{card}");
-    // A full import: in caution, with how to clear a value instead.
+    // A full import: in caution, with how to remove a value instead.
     assert!(
         page.contains("class=\"card absent-full\" id=\"roster-absent\""),
         "{card}"
     );
-    assert!(card.contains("ใส่คอลัมน์ในไฟล์แล้วเว้นว่าง"), "{card}");
+    assert!(card.contains("ให้แก้ที่หน้าของนักศึกษา"), "{card}");
     // The roster Tags stay, and so do the Audiences that select them.
     assert!(card.contains("กลุ่มผู้รับที่เลือกตามป้ายเหล่านี้"), "{card}");
     // The new Student has no email and cannot Link by themselves (M1).

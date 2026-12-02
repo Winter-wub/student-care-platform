@@ -66,7 +66,8 @@ pub struct RosterConfig {
     /// Header of the name column (`student.display_name`).
     pub display_name: String,
     /// Header of the email column (`student.email`; an empty cell is
-    /// allowed: such Students need a Manual Link).
+    /// allowed and keeps the stored email; a Student with none needs a
+    /// Manual Link).
     pub email: String,
     /// The Locale column, if the file has one.
     pub locale: Option<LocaleColumn>,
@@ -148,7 +149,8 @@ pub const WARNING_CLASSES: [&str; 4] = [
 pub struct LocaleColumn {
     /// Header of the column.
     pub column: String,
-    /// Locale for an empty cell; the Deployment's default Locale if absent.
+    /// Locale of a new Student with an empty cell (a Student already on the
+    /// roster keeps theirs); the Deployment's default Locale if absent.
     #[serde(default)]
     pub default: Option<Locale>,
 }

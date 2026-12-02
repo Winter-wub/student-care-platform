@@ -137,8 +137,9 @@ required is a **blocking** problem (`required_here`); a row whose `status` is
 refused or unreadable, or whose sheet leaves the `status` column out, is not
 checked for it (its own problem is reported). An `optional_when` column must
 be in the file (it is required for most rows); a `required_when` column may be
-left out, like any optional one. A blank cell stores no value, so a Student who
-graduates and is listed with an empty year loses the stored year. The edit form
+left out, like any optional one. A blank cell that is allowed keeps the stored
+value, so a Student who graduates and is listed with an empty year keeps the
+stored year; Staff empty it on the edit form. The edit form
 checks the rule when the field or the one it depends on changes, and says when
 the field may be empty; the import page's column list says it too. The
 Deployment does not build if the condition names more than one attribute, an
@@ -255,14 +256,23 @@ the column (and, in a workbook, the sheets that hold it); the warning does not
 block the import. A **required column missing**, or a template column (required
 or may-be-empty) **held twice** (which one is meant is unknown), still refuses
 the whole file. A column left out that may be empty is fine, as before (#154).
+**A blank cell changes nothing**, in both modes: where a cell may be empty, a
+Student already on the roster keeps what is stored (email, Locale, roster Tags,
+every attribute), a filled cell replaces it, and a new Student starts without
+it (the Locale: the default). Re-uploading a file with gaps therefore erases
+nothing. A file cannot remove a value: Staff empty an email or an attribute on
+the Student's edit form (roster Tags can be replaced by other Tags, not emptied).
+A blank cell the Deployment requires still refuses the file, and the import
+checks it against the row alone, not against what is stored.
 Cells in a column with no header at all are still a problem (see below). A **blocking** problem refuses the
 whole file with a CSV report: an empty or malformed student id, a duplicate id in
 the file, a required value missing or off its type, list or range, an unreadable value,
 data in a column without a header, a hidden roster sheet in `full` mode. A
 **warning** does not: the row imports and the preview lists it (sheet, row, column
 and a count per class, with the same list in `report.csv`, which gains a level
-column). The warning classes, all on by default: `missing_email` (the Student
-cannot start onboarding until Staff add one), `invalid_email` (imported as typed,
+column). The warning classes, all on by default: `missing_email` (a blank email
+cell of a Student who has none stored: they cannot start onboarding until Staff
+add one; listed in `blocking`, every blank email cell refuses the file), `invalid_email` (imported as typed,
 so Staff can fix it on the Student's page), `duplicate_email` (the address is used by
 another Student in the file, or by one who keeps it after the import: not left, not
 a `full` import's leavers, not given another address by the file; a row whose email
