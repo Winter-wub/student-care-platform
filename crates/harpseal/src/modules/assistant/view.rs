@@ -33,6 +33,8 @@ pub(crate) struct Cards<'a> {
     /// The conversation's pseudonyms: notes and cards echo what the model
     /// typed (a search query, a tag), so they are put back there too.
     pub(crate) aliases: &'a Aliases,
+    /// The Staff member's CSRF token, for the cards' forms.
+    pub(crate) csrf: &'a str,
 }
 
 /// What Staff see of tool steps: each note and its table, link or card.
@@ -47,7 +49,7 @@ fn step_view(note: &str, display: Option<&str>, cards: &Cards<'_>) -> Markup {
         .and_then(|id| cards.proposals.iter().find(|p| p.id == id));
     html! {
         @if !note.is_empty() { p class="as-note" { (unalias(note, cards.aliases)) } }
-        @if let Some(p) = proposal { (super::proposals::card(p, cards.now, cards.aliases)) }
+        @if let Some(p) = proposal { (super::proposals::card(p, cards.now, cards.aliases, cards.csrf)) }
         @else if let Some(d) = display { (table(d)) }
     }
 }
@@ -117,9 +119,16 @@ pub(crate) fn unalias(text: &str, aliases: &Aliases) -> String {
     out
 }
 
+/// The hidden `_csrf` input every `<form method="post">` of the Assistant
+/// carries: without HTMX (or before it loads) a form posts as it is, with
+/// no `X-CSRF-Token` header, and the guard answers "form expired".
+pub(crate) fn csrf_field(token: &str) -> Markup {
+    html! { input type="hidden" name=(crate::auth::CSRF_FIELD) value=(token); }
+}
+
 /// The placeholder that asks for the next step as soon as it loads; the
 /// form inside is the way on without JS.
-pub(crate) fn pending(conv: &str, page: Option<&str>, label: &str, go: &str) -> Markup {
+pub(crate) fn pending(conv: &str, page: Option<&str>, label: &str, go: &str, csrf: &str) -> Markup {
     let vals = serde_json::json!({ "c": conv, "page": page.unwrap_or("") }).to_string();
     html! {
         div class="as-pending" hx-post="/admin/assistant/step" hx-vals=(vals)
@@ -128,6 +137,7 @@ pub(crate) fn pending(conv: &str, page: Option<&str>, label: &str, go: &str) -> 
             (label)
             noscript {
                 form method="post" action="/admin/assistant/step" {
+                    (csrf_field(csrf))
                     input type="hidden" name="c" value=(conv);
                     button type="submit" class="link" { (go) }
                 }

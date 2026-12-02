@@ -156,3 +156,55 @@ pub fn system(r: &ChatRequest) -> &str {
     assert_eq!(m.role, Role::System);
     &m.content
 }
+
+/// The `action` of every `<form method="post">` in `body` that carries no
+/// `_csrf` field: such a form, posted as it is (no HTMX, or before HTMX
+/// loads), is refused as "form expired".
+pub fn forms_without_csrf(body: &str) -> Vec<String> {
+    body.split("<form")
+        .skip(1)
+        .filter(|f| {
+            f.split('>')
+                .next()
+                .unwrap_or("")
+                .contains("method=\"post\"")
+        })
+        .map(|f| f.split("</form>").next().unwrap_or(f))
+        .filter(|f| !f.contains("name=\"_csrf\""))
+        .map(|f| attr(f, "action").unwrap_or_default())
+        .collect()
+}
+
+fn attr(tag: &str, name: &str) -> Option<String> {
+    let k = format!("{name}=\"");
+    let at = tag.find(&k)? + k.len();
+    Some(tag[at..at + tag[at..].find('"')?].to_string())
+}
+
+/// Posts the `<form method="post">` of `page` whose action is `action`
+/// the way a browser does without HTMX: only the hidden fields the form
+/// renders (`extra` appended), no CSRF token added.
+pub async fn submit(b: &Browser<'_>, page: &str, action: &str, extra: &str) -> TestResponse {
+    let k = format!("action=\"{action}\"");
+    let at = page
+        .find(&k)
+        .unwrap_or_else(|| panic!("no form for {action}: {page}"));
+    let form = &page[at..at + page[at..].find("</form>").expect("closed form")];
+    let mut fields: Vec<String> = form
+        .split("<input")
+        .skip(1)
+        .filter(|i| i.contains("type=\"hidden\""))
+        .filter_map(|i| {
+            let i = i.split('>').next()?;
+            Some(format!(
+                "{}={}",
+                attr(i, "name")?,
+                harpseal_testing::urlencode(&attr(i, "value").unwrap_or_default())
+            ))
+        })
+        .collect();
+    if !extra.is_empty() {
+        fields.push(extra.to_string());
+    }
+    b.post_raw(action, &fields.join("&")).await
+}

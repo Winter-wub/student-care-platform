@@ -53,12 +53,13 @@ pub(crate) fn dock(label: &str, here: &str) -> Markup {
 }
 
 /// The notice and its accept button.
-pub(crate) fn notice(t: &dyn Fn(&str) -> String, back: &str) -> Markup {
+pub(crate) fn notice(t: &dyn Fn(&str) -> String, back: &str, csrf: &str) -> Markup {
     html! {
         div class="card as-notice" {
             h2 { (t("assistant.notice.title")) }
             @for line in t("assistant.notice.body").lines() { p { (line) } }
             form method="post" action=(format!("{PAGE}/notice")) {
+                (view::csrf_field(csrf))
                 input type="hidden" name="back" value=(back);
                 button type="submit" { (t("assistant.notice.accept")) }
             }
@@ -74,6 +75,7 @@ pub(crate) fn chat(
     aliases: &view::Aliases,
     cards: &view::Cards<'_>,
     page: Option<&str>,
+    csrf: &str,
 ) -> Markup {
     let id = conv.map_or("", |c| c.id.as_str());
     html! {
@@ -81,12 +83,13 @@ pub(crate) fn chat(
             div id=(LOG_ID) class="as-log" aria-live="polite" {
                 (view::log(msgs, aliases, cards))
                 @if turn::pending(msgs) && !id.is_empty() {
-                    (view::pending(id, page, &t("assistant.thinking"), &t("assistant.continue")))
+                    (view::pending(id, page, &t("assistant.thinking"), &t("assistant.continue"), csrf))
                 }
             }
             form class="as-form" method="post" action=(format!("{PAGE}/ask"))
                 hx-post=(format!("{PAGE}/ask")) hx-target=(format!("#{LOG_ID}"))
                 hx-swap="beforeend" hx-on--after-request="if(event.detail.successful)this.reset()" {
+                (view::csrf_field(csrf))
                 (view::conv_field(id, false))
                 input type="hidden" name="page" value=(page.unwrap_or(""));
                 label class="visually-hidden" for="assistant-q" { (t("assistant.question_label")) }
