@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::file::{FileError, HeaderMismatch};
 use super::warnings::Severity;
 
 /// One problem of a file. `reason` is a code; the text is
@@ -119,6 +120,38 @@ impl Problem {
         self.sheet = sheet.into();
         self
     }
+}
+
+/// The report of a file that cannot be read at all.
+pub(crate) fn file_problems(e: &FileError) -> Vec<Problem> {
+    let whole = |reason: &str| vec![Problem::new(0, "", reason)];
+    match e {
+        FileError::Unsupported => whole("unsupported"),
+        FileError::NotUtf8 => whole("not_utf8"),
+        FileError::Csv(r) => vec![Problem::new(*r, "", "bad_csv")],
+        FileError::Xlsx => whole("bad_xlsx"),
+        FileError::Empty => whole("empty"),
+        FileError::OnlyHidden(sheets) => sheets
+            .iter()
+            .map(|s| Problem::new(0, "", "only_hidden").on(s))
+            .collect(),
+        FileError::TooManyRows => whole("too_many_rows"),
+        FileError::TooManyColumns => whole("too_many_columns"),
+        FileError::TooManySheets => whole("too_many_sheets"),
+        FileError::Headers(sheets) => sheets.iter().flat_map(header_problems).collect(),
+    }
+}
+
+fn header_problems(m: &HeaderMismatch) -> Vec<Problem> {
+    if let Some(reason) = m.whole {
+        return vec![Problem::new(0, "", reason).on(&m.sheet)];
+    }
+    let at = |h: &String, reason| Problem::new(m.row, h, reason).on(&m.sheet);
+    m.missing
+        .iter()
+        .map(|h| at(h, "missing_header"))
+        .chain(m.repeated.iter().map(|h| at(h, "repeated_header")))
+        .collect()
 }
 
 #[cfg(test)]

@@ -71,6 +71,18 @@ pub(crate) const TEXTS: &[E] = &[
         "en",
         "A column that may be empty may also be left out: Students already on the roster keep what is stored in it",
     ),
+    // The roster only: a blank cell never erases (a Module's reader decides
+    // for itself).
+    E::new(
+        "kernel.upload.rule_blank",
+        "th",
+        "ช่องที่เว้นว่างได้ ถ้าเว้นว่างจะไม่ลบข้อมูลเดิมของนักศึกษา ถ้าต้องการลบค่า ให้แก้ที่หน้าของนักศึกษา",
+    ),
+    E::new(
+        "kernel.upload.rule_blank",
+        "en",
+        "Where a cell may be blank, a blank erases nothing: the Student keeps what is stored. To remove a value, edit the Student",
+    ),
     E::new("kernel.upload.example", "th", "ตัวอย่าง:"),
     E::new("kernel.upload.example", "en", "Example:"),
     E::new("kernel.upload.template", "th", "ดาวน์โหลดแม่แบบ CSV"),

@@ -32,8 +32,9 @@ pub(crate) struct HelpColumn {
 }
 
 /// The help panel's body (no card): the file rules, the columns and the
-/// template link. `any_order` says the headers may come in any order (the
-/// roster's reader); a Module's reader may not promise it.
+/// template link. `any_order` marks the roster's reader: the headers may
+/// come in any order and a blank cell erases nothing; a Module's reader
+/// may not promise either.
 pub(crate) fn upload_panel(
     s: &PageState,
     staff: &CurrentStaff,
@@ -56,6 +57,7 @@ pub(crate) fn upload_panel(
                 li { (t("kernel.upload.rule_utf8")) }
                 @if !columns.is_empty() { li { (t(header_rule)) } }
                 @if columns.iter().any(|c| c.may_omit) { li { (t("kernel.upload.rule_omit")) } }
+                @if any_order { li { (t("kernel.upload.rule_blank")) } }
             }
             @if !columns.is_empty() {
                 h3 { (t("kernel.upload.columns")) }

@@ -2,7 +2,7 @@
 //! may-be-empty column a sheet leaves out, in template order, with the
 //! sheets that leave it out (none named for a CSV, or when every sheet
 //! does), and what happens to it. In a `full` import it is set in caution
-//! and says how to clear a value instead; a left-out Tags column says the
+//! and says how to remove a value instead; a left-out Tags column says the
 //! roster Tags (and the Audiences that select them) stay; a left-out email
 //! column counts the Students it leaves without one.
 

@@ -1,20 +1,22 @@
-//! The fields a row keeps because its sheet leaves their column out
-//! (#154): [`Kept`], and [`resolve`], which fills them from the stored
-//! Student so a column left out changes nothing.
+//! The fields a row keeps: those whose column its sheet leaves out
+//! (#154) and those whose cell is blank. [`Kept`], and [`resolve`], which
+//! fills them from the stored Student, so a blank changes nothing in
+//! either import mode. A blank the Deployment requires never gets here:
+//! it refuses the file.
 
 use std::borrow::Cow;
 
 use super::store::Existing;
 use super::validate::Record;
 
-/// A field whose column the row's sheet leaves out.
+/// A field the row does not give: no column, or a blank cell.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Kept {
     Email,
     Locale,
     /// The roster Tags.
     Tags,
-    /// An optional attribute, by key.
+    /// An attribute, by key.
     Attribute(String),
 }
 
@@ -45,9 +47,9 @@ impl Kept {
     }
 }
 
-/// `rec` with the fields its sheet leaves out ([`Record::keep`]) as
-/// `existing` stores them: a column left out changes nothing. A new
-/// Student keeps the record's empty (or default) values.
+/// `rec` with the fields it does not give ([`Record::keep`]) as
+/// `existing` stores them. A new Student keeps the record's empty (or
+/// default) values.
 pub(crate) fn resolve<'a>(existing: Option<&Existing>, rec: &'a Record) -> Cow<'a, Record> {
     let Some(e) = existing.filter(|_| !rec.keep.is_empty()) else {
         return Cow::Borrowed(rec);

@@ -69,6 +69,7 @@ fn owner(code: &str, active: bool, status_held: bool, email_held: bool, full: bo
     Taken {
         by_email: HashMap::from([(MAIL.to_string(), vec![o])]),
         hand_set: HashSet::new(),
+        with_email: HashSet::from([code.to_string()]),
         full,
     }
 }
