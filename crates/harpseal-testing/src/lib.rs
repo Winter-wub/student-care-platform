@@ -29,6 +29,7 @@ mod app;
 mod browser;
 pub mod contract;
 mod fakes;
+mod model;
 
 use std::sync::Arc;
 
@@ -44,6 +45,7 @@ pub use browser::{Browser, urlencode};
 pub use fakes::{
     CapturingEmail, ManualClock, MemoryFiles, RecordedRequest, RecordingHttp, SeqRandom,
 };
+pub use model::{SCRIPTED_MODEL, SCRIPTED_PRICE, SCRIPTED_USAGE, ScriptedModel};
 
 /// Secret the harness's Fake Channel expects on webhook calls.
 pub const FAKE_SECRET: &str = "fake-secret";

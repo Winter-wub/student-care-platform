@@ -94,6 +94,8 @@ pub struct CurrentStaff {
     pub(crate) usage_banner: Option<Markup>,
     /// This month's usage per Channel, read for the banner (#123).
     pub(crate) usage_month: Option<Arc<Vec<crate::kernel::usage::quota::ChannelMonth>>>,
+    /// The Assistant's dock is shown on this page.
+    pub(crate) assistant: bool,
 }
 
 impl CurrentStaff {
@@ -248,6 +250,9 @@ async fn admit(cx: &AdminCx, gate: Gate, req: Request) -> Result<Admitted> {
     let usage_banner = usage_month
         .as_deref()
         .and_then(|m| crate::kernel::usage::render_banner(state, &live.locale, m, usage_view));
+    let assistant = renders_a_page(&req)
+        && held(crate::modules::assistant::USE)
+        && crate::modules::assistant::dock_on(state).await;
     let staff = CurrentStaff {
         id: live.staff_id,
         email: live.email,
@@ -263,6 +268,7 @@ async fn admit(cx: &AdminCx, gate: Gate, req: Request) -> Result<Admitted> {
         route: gate.route,
         usage_banner,
         usage_month,
+        assistant,
     };
     // Nothing above read the body. A pending password change and a missing
     // Permission answer without reading it (the handler never runs), so a

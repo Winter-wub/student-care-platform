@@ -216,6 +216,8 @@ pub struct ModuleRegistrar {
     pub(crate) settings: Vec<SettingSpec>,
     /// Status cards on the `/admin` home (#123).
     pub(crate) status: Vec<StatusSpec>,
+    /// Help articles and tools for the Assistant.
+    pub(crate) assistant: crate::modules::assistant::Contrib,
 }
 
 /// A back-office upload route (paths under `/admin`, as registered).
@@ -260,6 +262,7 @@ impl ModuleRegistrar {
             app_links: Vec::new(),
             settings: Vec::new(),
             status: Vec::new(),
+            assistant: Default::default(),
         }
     }
 

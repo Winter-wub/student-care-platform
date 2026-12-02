@@ -319,6 +319,17 @@ pub enum BuildError {
         /// The path as registered.
         path: String,
     },
+    /// A help article (`ModuleRegistrar::help_article`) or an Assistant
+    /// tool is declared wrongly: its id or name, its texts, its path or
+    /// its Permission, or the id is used twice.
+    InvalidHelpArticle {
+        /// The Module that registered it.
+        module: &'static str,
+        /// The id or tool name as registered.
+        id: String,
+        /// What is wrong with it.
+        reason: String,
+    },
 }
 
 impl core::fmt::Display for BuildError {
@@ -389,6 +400,12 @@ impl core::fmt::Display for BuildError {
                 write!(
                     f,
                     "module `{module}` registers route `{path}`, which cannot be mounted"
+                )
+            }
+            BuildError::InvalidHelpArticle { module, id, reason } => {
+                write!(
+                    f,
+                    "module `{module}` registers assistant item `{id}` wrongly: {reason}"
                 )
             }
         }

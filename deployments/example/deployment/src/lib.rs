@@ -22,6 +22,7 @@ pub mod reminders;
 pub mod seed;
 
 use harpseal::modules::announcements::Announcements;
+use harpseal::modules::assistant::{WORKERS_AI_VARS, WorkersAiConfig};
 use harpseal::{
     ActionContext, ActionId, BuildError, CatalogEntry, Deployment, DeploymentBuilder,
     DeploymentConfig, EmailOtp, MenuEntrySpec, Message, Module, ModuleRegistrar, PublicUrl,
@@ -52,11 +53,14 @@ pub struct Secrets {
     /// (#109), over `public_url` in `deployment.toml`; empty keeps the TOML.
     /// Not a secret, read the same way so both runtimes see it.
     pub public_url: String,
+    /// The AI assistant's Workers AI account, token and models
+    /// ([`WORKERS_AI_VARS`]); unset leaves it not connected.
+    pub workers_ai: WorkersAiConfig,
 }
 
 impl Secrets {
     /// Every variable [`Secrets::from_lookup`] reads.
-    pub const VARS: [&'static str; 8] = [
+    pub const VARS: [&'static str; 12] = [
         "LINE_CHANNEL_SECRET",
         "LINE_ACCESS_TOKEN",
         "LINE_LIFF_ID",
@@ -65,6 +69,10 @@ impl Secrets {
         "TELEGRAM_WEB_APP_URL",
         "FAKE_SECRET",
         "HARPSEAL_PUBLIC_URL",
+        WORKERS_AI_VARS[0],
+        WORKERS_AI_VARS[1],
+        WORKERS_AI_VARS[2],
+        WORKERS_AI_VARS[3],
     ];
 
     /// Reads [`Secrets::VARS`] through `get`: the process environment on
@@ -91,6 +99,7 @@ impl Secrets {
             ),
             fake_secret: v("FAKE_SECRET"),
             public_url: v("HARPSEAL_PUBLIC_URL"),
+            workers_ai: WorkersAiConfig::from_lookup(&get),
         }
     }
 }
@@ -152,6 +161,7 @@ pub fn builder(services: Services, secrets: Secrets) -> Result<DeploymentBuilder
     let otp = EmailOtp::new(config.otp.clone());
     let http = services.http.clone();
     let clock = services.clock.clone();
+    let assistant = secrets.workers_ai.assistant(http.clone());
     Ok(Deployment::builder()
         .config(config)
         .runtime(services)
@@ -163,7 +173,8 @@ pub fn builder(services: Services, secrets: Secrets) -> Result<DeploymentBuilder
         .module(Contact)
         .module(my_info::MyInfo)
         .module(fees::Fees)
-        .module(reminders::Reminders))
+        .module(reminders::Reminders)
+        .module(assistant))
 }
 
 /// Why [`deployment`] refused to start.

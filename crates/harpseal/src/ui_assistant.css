@@ -1,0 +1,43 @@
+/* The Assistant (modules::assistant): the dock on every back-office page
+   (a disclosure fixed bottom-right; open, it is a panel up to 420 px wide,
+   the whole width below 640 px), and the conversation: the question on the
+   brand's side, the answer on a card, tool steps as small muted lines. */
+details.as-dock { position: fixed; right: var(--gutter); bottom: var(--gutter); z-index: 40;
+  max-width: calc(100vw - 2 * var(--gutter)); }
+details.as-dock > summary.as-dock-btn { list-style: none; cursor: pointer; min-height: var(--tap);
+  display: inline-flex; align-items: center; padding: 0 var(--space-lg); border-radius: 999px;
+  background: var(--brand); color: var(--brand-ink); font-weight: 600;
+  box-shadow: 0 2px 10px rgba(23, 33, 43, .25); }
+details.as-dock > summary.as-dock-btn::-webkit-details-marker { display: none; }
+details.as-dock[open] > summary.as-dock-btn { margin-left: auto; display: flex; width: max-content; }
+.as-dock-body { width: min(420px, calc(100vw - 2 * var(--gutter))); max-height: min(70vh, 640px);
+  overflow-y: auto; margin-bottom: var(--space-sm); padding: var(--space-md);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(23, 33, 43, .2); }
+details.as-dock[open] { display: flex; flex-direction: column-reverse; }
+.as-full { margin: 0 0 var(--space-sm); text-align: right; }
+.as-new { margin: 0 0 var(--space-sm); }
+.as-log { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-md); }
+.as-msg { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-bubble);
+  max-width: 100%; overflow-wrap: anywhere; }
+.as-msg > :first-child { margin-top: 0; }
+.as-msg > :last-child { margin-bottom: 0; }
+.as-q { align-self: flex-end; background: var(--chip-bg); color: var(--chip-ink); max-width: 85%; }
+.as-a { align-self: stretch; background: var(--card); border: 1px solid var(--line); }
+.as-a ul, .as-a ol { padding-left: 1.25rem; }
+.as-error { background: var(--err-bg); color: var(--err-ink); border: 1px solid var(--err-edge); }
+.as-note { margin: 0; font-size: .875rem; color: var(--muted); }
+.as-note::before { content: "• "; }
+.as-pending { color: var(--muted); font-size: .875rem; }
+.as-dots { display: inline-block; width: .75rem; height: .75rem; margin-right: var(--space-sm);
+  border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--brand);
+  animation: as-spin 1s linear infinite; vertical-align: -1px; }
+@keyframes as-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .as-dots { animation: none; } }
+.as-form textarea { width: 100%; }
+.as-form .as-actions { margin-top: var(--space-sm); display: flex; justify-content: flex-end; }
+.as-warn { font-size: .875rem; margin: var(--space-sm) 0 0; }
+.as-history { margin-top: var(--space-lg); }
+.as-history a[aria-current="page"] { font-weight: 600; }
+.as-usage { margin-top: var(--space-lg); }
+.as-notice p { margin: 0 0 var(--space-sm); }
