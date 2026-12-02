@@ -129,7 +129,7 @@ async fn page_body(
     };
     let main = match pages_parts::gate(s, staff, has_model).await? {
         Gate::Closed(key) => html! { div class="card" { p role="status" { (t(key)) } } },
-        Gate::Notice => pages_parts::notice(&t, back),
+        Gate::Notice => pages_parts::notice(&t, back, staff.csrf_token()),
         Gate::Open => {
             let recent = store::recent(&s.services, &staff.id, RECENT).await?;
             let current = match q.c.as_str() {
@@ -148,13 +148,15 @@ async fn page_body(
                 proposals: &proposals,
                 now: s.services.now_ms(),
                 aliases: &aliases,
+                csrf: staff.csrf_token(),
             };
             html! {
                 form method="post" action=(format!("{PAGE}/new")) class="as-new" {
+                    (view::csrf_field(staff.csrf_token()))
                     input type="hidden" name="back" value=(back);
                     button type="submit" class="secondary" { (t("assistant.new")) }
                 }
-                (pages_parts::chat(&t, current.as_ref(), &msgs, &aliases, &cards, page))
+                (pages_parts::chat(&t, current.as_ref(), &msgs, &aliases, &cards, page, staff.csrf_token()))
                 @if !compact { (history(&t, &recent, current.as_ref().map(|c| c.id.as_str()))) }
             }
         }
@@ -302,7 +304,7 @@ async fn ask(
     let page = back_office_path(&f.page);
     fragment(html! {
         (view::question(q))
-        (view::pending(&conv, page, &t("assistant.thinking"), &t("assistant.continue")))
+        (view::pending(&conv, page, &t("assistant.thinking"), &t("assistant.continue"), staff.csrf_token()))
         @if created { (view::conv_field(&conv, true)) }
     })
 }
@@ -346,13 +348,14 @@ async fn step(
         proposals: &proposals,
         now: s.services.now_ms(),
         aliases: &aliases,
+        csrf: staff.csrf_token(),
     };
     match outcome {
         Step::Idle => fragment(html! {}),
         Step::Answer(text) => fragment(view::answer(&text, &aliases)),
         Step::Progress(notes) => fragment(html! {
             (view::notes(&notes, &cards))
-            (view::pending(&conv.id, page, &t("assistant.thinking"), &t("assistant.continue")))
+            (view::pending(&conv.id, page, &t("assistant.thinking"), &t("assistant.continue"), staff.csrf_token()))
         }),
     }
 }

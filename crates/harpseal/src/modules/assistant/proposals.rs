@@ -108,7 +108,7 @@ async fn decide(s: &Services, id: &str, status: &str, result: Option<Json>) -> R
 }
 
 /// The card of proposal `p` as of `now`, buttons while it waits.
-pub(crate) fn card(p: &Stored, now: i64, aliases: &super::view::Aliases) -> Markup {
+pub(crate) fn card(p: &Stored, now: i64, aliases: &super::view::Aliases, csrf: &str) -> Markup {
     let put_back = |t: &str| super::view::unalias(t, aliases);
     let title = put_back(p.card["title"].as_str().unwrap_or(""));
     let note = p.card["note"].as_str().unwrap_or("");
@@ -153,10 +153,12 @@ pub(crate) fn card(p: &Stored, now: i64, aliases: &super::view::Aliases) -> Mark
                 div class="as-actions" {
                     form method="post" action=(format!("{base}/confirm"))
                         hx-post=(format!("{base}/confirm")) hx-target=(format!("#proposal-{}", p.id)) hx-swap="outerHTML" {
+                        (super::view::csrf_field(csrf))
                         button type="submit" { "ยืนยัน" }
                     }
                     form method="post" action=(format!("{base}/cancel"))
                         hx-post=(format!("{base}/cancel")) hx-target=(format!("#proposal-{}", p.id)) hx-swap="outerHTML" {
+                        (super::view::csrf_field(csrf))
                         button type="submit" class="secondary" { "ยกเลิก" }
                     }
                 }
@@ -166,14 +168,24 @@ pub(crate) fn card(p: &Stored, now: i64, aliases: &super::view::Aliases) -> Mark
 }
 
 /// [`respond`] with the conversation's pseudonyms.
-async fn reply(s: &Services, headers: &HeaderMap, p: &Stored, now: i64) -> Response {
+async fn reply(s: &Services, headers: &HeaderMap, p: &Stored, now: i64, csrf: &str) -> Response {
     let aliases = store::aliases(s, &p.conversation).await.unwrap_or_default();
-    respond(headers, p, now, &aliases)
+    respond(headers, p, now, &aliases, csrf)
 }
 
-fn respond(headers: &HeaderMap, p: &Stored, now: i64, aliases: &super::view::Aliases) -> Response {
+fn respond(
+    headers: &HeaderMap,
+    p: &Stored,
+    now: i64,
+    aliases: &super::view::Aliases,
+    csrf: &str,
+) -> Response {
     match headers.contains_key("hx-request") {
-        true => (StatusCode::OK, Html(card(p, now, aliases).into_string())).into_response(),
+        true => (
+            StatusCode::OK,
+            Html(card(p, now, aliases, csrf).into_string()),
+        )
+            .into_response(),
         false => crate::auth::redirect(
             &HeaderMap::new(),
             &format!("{PAGE}?c={}", p.conversation),
@@ -207,7 +219,16 @@ pub(super) async fn cancel(
         load(&s.services, &id).await
     };
     match run.await {
-        Ok(Some(p)) => reply(&s.services, &headers, &p, s.services.now_ms()).await,
+        Ok(Some(p)) => {
+            reply(
+                &s.services,
+                &headers,
+                &p,
+                s.services.now_ms(),
+                staff.csrf_token(),
+            )
+            .await
+        }
         Ok(None) => (StatusCode::NOT_FOUND, Html(String::new())).into_response(),
         Err(e) => crate::ui::service_error(&s, &staff, &e),
     }
@@ -252,7 +273,7 @@ pub(super) async fn confirm(
             let _ = decide(services, &id, "failed", Some(json!({ "message": reason }))).await;
         }
         let p = load(services, &id).await.ok().flatten().unwrap_or(p);
-        return reply(services, &headers, &p, now).await;
+        return reply(services, &headers, &p, now, staff.csrf_token()).await;
     }
     let action = action.expect("checked above");
     // Claim it first: a double click applies once.
@@ -260,7 +281,7 @@ pub(super) async fn confirm(
         Ok(true) => {}
         Ok(false) => {
             let p = load(services, &id).await.ok().flatten().unwrap_or(p);
-            return reply(services, &headers, &p, now).await;
+            return reply(services, &headers, &p, now, staff.csrf_token()).await;
         }
         Err(e) => return crate::ui::service_error(&s, &staff, &e),
     }
@@ -302,7 +323,14 @@ pub(super) async fn confirm(
         return crate::ui::service_error(&s, &staff, &e);
     }
     let p = load(services, &id).await.ok().flatten().unwrap_or(p);
-    reply(services, &headers, &p, services.now_ms()).await
+    reply(
+        services,
+        &headers,
+        &p,
+        services.now_ms(),
+        staff.csrf_token(),
+    )
+    .await
 }
 
 /// Every proposal of conversation `conv`.

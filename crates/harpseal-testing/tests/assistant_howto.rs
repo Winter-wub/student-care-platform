@@ -62,6 +62,48 @@ async fn the_notice_comes_first() {
     assert!(!page.body.contains("class=\"as-dock\""));
 }
 
+/// Every form of the Assistant posts as it is rendered, the way a browser
+/// sends it without HTMX: no `X-CSRF-Token` header, only the form's own
+/// fields. Without its `_csrf` field the guard answers "แบบฟอร์มหมดอายุ"
+/// (the notice on a Deployment, 2 Dec: nobody got past it).
+#[tokio::test]
+async fn every_form_posts_as_rendered() {
+    let s = boot().await;
+    let b = s.staff("Asker").await;
+    let none: Vec<String> = Vec::new();
+    let page = b.get("/admin/assistant").await;
+    assert_eq!(forms_without_csrf(&page.body), none);
+    let panel = b.get("/admin/assistant/panel?path=%2Fadmin").await;
+    assert_eq!(forms_without_csrf(&panel.body), none);
+    let r = submit(&b, &page.body, "/admin/assistant/notice", "").await;
+    assert_eq!(r.status, 303, "{}", r.body);
+
+    s.model.tool("read_help", json!({"id": "core.roster"}));
+    s.model.text("ไปที่ [นำเข้ารายชื่อ](/admin/roster)");
+    let page = b.get("/admin/assistant").await;
+    assert!(page.body.contains("name=\"q\""), "{}", page.body);
+    assert_eq!(forms_without_csrf(&page.body), none);
+    let r = submit(&b, &page.body, "/admin/assistant/ask", "q=hi").await;
+    assert_eq!(r.status, 303, "{}", r.body);
+    // The next step, without HTMX: the form inside `noscript`.
+    let page = b.get("/admin/assistant").await;
+    assert!(page.body.contains("<noscript>"), "{}", page.body);
+    assert_eq!(forms_without_csrf(&page.body), none);
+    let r = submit(&b, &page.body, "/admin/assistant/step", "").await;
+    assert!(
+        r.status.is_success() || r.status.is_redirection(),
+        "{}",
+        r.body
+    );
+    assert!(!r.body.contains("แบบฟอร์มหมดอายุ"), "{}", r.body);
+    assert_eq!(s.model.requests().len(), 1, "the step reached the model");
+
+    let page = b.get("/admin/assistant").await;
+    assert_eq!(forms_without_csrf(&page.body), none);
+    let r = submit(&b, &page.body, "/admin/assistant/new", "").await;
+    assert_eq!(r.status, 303, "{}", r.body);
+}
+
 #[tokio::test]
 async fn answers_in_steps_from_an_article() {
     let s = boot().await;

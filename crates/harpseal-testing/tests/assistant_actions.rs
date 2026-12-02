@@ -130,6 +130,11 @@ async fn nothing_changes_until_confirmed_and_the_audit_says_so() {
         "{card}"
     );
     assert!(card.contains("รอคุณยืนยัน ยังไม่มีอะไรเปลี่ยน"));
+    assert_eq!(
+        forms_without_csrf(&card),
+        Vec::<String>::new(),
+        "posts without HTMX too"
+    );
     assert_eq!(tags(&w).await, 0, "a proposal changes nothing");
     // The model read that it waits, never that it is done.
     let reqs = w.model.requests();
