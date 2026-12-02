@@ -21,11 +21,7 @@ attribute with `optional_when` / `required_when` counts only for the Students th
 condition applies to, so a current Student without an alumni cohort is complete) has a
 "ข้อมูลไม่ครบ" badge naming what is missing, and the checkbox "only Students with
 missing data" (`?missing=1`, kept across pages and search) lists just them. The
-Student's page says the same ("ข้อมูลไม่ครบ" and what is missing). The roster
-import warns about missing data and imports the row (below). To fill a gap,
-import a corrected file (`upsert` updates by student id; the corrected rows are
-enough) or edit the Student: Staff with `kernel.student.edit` can set the email
-and every attribute, and a field edited by hand is kept by later imports. The filter reads the Student
+roster import warns about the same things (below). The filter reads the Student
 table about three times per page (D1 bills per row read), fine for an occasional
 Staff action; it does not store a flag. One email check serves the roster, the edit
 form (a Thai or `a@x..example` address is refused there too) and this badge.
@@ -136,12 +132,10 @@ optional = true
 required_when = { status = ["graduated"] }
 ```
 
-The import checks each row for a blank cell that the row's `status` makes
-required. An `optional_when` attribute (the year) then only **warns**
-(`missing_required`): the row imports without it. A `required_when` attribute
-(the cohort) is a **blocking** problem (`required_here`). A row whose `status`
-is refused or unreadable, or whose sheet leaves the `status` column out, is not
-checked for either (its own problem is reported). An `optional_when` column must
+The import checks each row: a blank cell that the row's `status` makes
+required is a **blocking** problem (`required_here`); a row whose `status` is
+refused or unreadable, or whose sheet leaves the `status` column out, is not
+checked for it (its own problem is reported). An `optional_when` column must
 be in the file (it is required for most rows); a `required_when` column may be
 left out, like any optional one. A blank cell stores no value, so a Student who
 graduates and is listed with an empty year loses the stored year. The edit form
@@ -263,43 +257,24 @@ or may-be-empty) **held twice** (which one is meant is unknown), still refuses
 the whole file. A column left out that may be empty is fine, as before (#154).
 Cells in a column with no header at all are still a problem (see below). A **blocking** problem refuses the
 whole file with a CSV report: an empty or malformed student id, a duplicate id in
-the file, an empty name, a value off its type, list or range, an unreadable value,
-data in a column without a header, a hidden roster sheet in `full` mode, and the
-blank cells listed under `missing_required` below. A
+the file, a required value missing or off its type, list or range, an unreadable value,
+data in a column without a header, a hidden roster sheet in `full` mode. A
 **warning** does not: the row imports and the preview lists it (sheet, row, column
 and a count per class, with the same list in `report.csv`, which gains a level
 column). The warning classes, all on by default: `missing_email` (the Student
-cannot start onboarding until Staff add one), `missing_required` (a blank cell of
-a required attribute, an `optional_when` one included, such as the year level of
-a current Student: the row imports and stores no value), `invalid_email` (imported as typed,
+cannot start onboarding until Staff add one), `invalid_email` (imported as typed,
 so Staff can fix it on the Student's page), `duplicate_email` (the address is used by
 another Student in the file, or by one who keeps it after the import: not left, not
 a `full` import's leavers, not given another address by the file; a row whose email
 Staff set by hand is not compared) and `empty_attribute` (an optional attribute with
-no value).
-
-**Rows with missing data** (`missing_email`, `missing_required`): above the
-warnings, the preview and the import's page say "แถวที่ข้อมูลไม่ครบ: N แถว" and
-list, per column (อีเมล, ชั้นปี, …), how many rows lack it and their row numbers
-(the first 100 per column, then a count of the rest). The figures cover every
-warning, also those the 1,000-warning list drops. The finished import links to
-the Students list filtered to missing data. Imports stored before this show no
-such card. Three blank cells still **refuse** the file whatever the Deployment
-lists: the attribute `[roster] left_when` reads (a blank would make a Student who
-is left active again), a `required_when` attribute for the Students its condition
-applies to, and the name. A blank cell **replaces** the stored value, as it does
-for the email: re-importing a Student with an empty year clears the year (the
-preview's change list shows old → new; a field Staff edited by hand is kept).
-
-Each warning names its Student (code and name) on the page and in a
+no value). Each warning names its Student (code and name) on the page and in a
 last `report.csv` column, `นักศึกษา` (#134). **Since #134 a blank optional cell
 raises no warning by default**: an optional column may be left empty. A
 Deployment that lists `empty_attribute` in `[roster] blocking` still refuses the
 file, one problem per column and sheet with the count and the first rows. A
 Deployment makes classes blocking with `[roster] blocking = ["invalid_email",
-"duplicate_email"]` (only these five names are accepted; anything else stops the
-Deployment from building; `empty_attribute` also refuses a blank required cell,
-and a Deployment that wants the old refusal lists `missing_required`). A file with only warnings imports after Confirm, and
+"duplicate_email"]` (only these four names are accepted; anything else stops the
+Deployment from building). A file with only warnings imports after Confirm, and
 the warnings stay on the import's page. Older imports keep their reports; a bad
 email used to refuse the file.
 An `.xlsx` is read sheet by sheet (one sheet per cohort is fine; at most 50

@@ -28,8 +28,8 @@ pub(crate) const DEFAULTS: &[E] = th_en![
     ),
     (
         "kernel.link.no_email",
-        "ทะเบียนไม่มีอีเมลของรหัสนี้ จึงส่งรหัสยืนยันไม่ได้ กรุณาติดต่อเจ้าหน้าที่เพื่อเพิ่มอีเมลหรือเชื่อมบัญชีให้",
-        "The roster has no email for this ID, so no code can be sent. Please contact Staff to add your email or to link your account."
+        "ทะเบียนไม่มีอีเมลของรหัสนี้ จึงส่งรหัสยืนยันไม่ได้ กรุณาติดต่อเจ้าหน้าที่เพื่อเชื่อมบัญชีให้",
+        "The roster has no email for this ID, so no code can be sent. Please contact Staff to link your account."
     ),
     (
         "kernel.link.bad_email",

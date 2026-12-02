@@ -23,11 +23,6 @@ pub(crate) const DEFAULTS: &[E] = th_en![
     ),
     ("kernel.students.missing_badge", "ข้อมูลไม่ครบ", "Missing data"),
     (
-        "kernel.students.missing_help",
-        "เติมข้อมูลได้โดยนำเข้าไฟล์ทะเบียนที่แก้แล้ว หรือให้เจ้าหน้าที่ที่มีสิทธิ์แก้ไขกรอกในหน้าแก้ไข",
-        "Fill the gaps by importing a corrected roster file, or have Staff who may edit enter them"
-    ),
-    (
         "kernel.students.missing_no_email",
         "ไม่มีอีเมล (เริ่มผูกบัญชีแชทไม่ได้)",
         "No email (cannot start linking a chat account)"

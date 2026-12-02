@@ -5,7 +5,6 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use maud::{Markup, html};
 
-use super::missing::Missing;
 use crate::config::AttributeSpec;
 use crate::{CurrentStaff, Error, PageState};
 
@@ -104,29 +103,6 @@ impl<'a> View<'a> {
             ("chip ok", "kernel.students.status_active")
         };
         html! { span class=(class) { (self.t(key)) } }
-    }
-
-    /// The badge of a Student with missing data and what is missing;
-    /// nothing for a complete Student.
-    pub(super) fn missing_badge(&self, missing: &[Missing]) -> Markup {
-        if missing.is_empty() {
-            return html! {};
-        }
-        let attrs = &self.s.config.roster.attributes;
-        let what: Vec<String> = missing
-            .iter()
-            .map(|m| match m {
-                Missing::NoEmail => self.t("kernel.students.missing_no_email"),
-                Missing::InvalidEmail => self.t("kernel.students.missing_bad_email"),
-                Missing::Attribute(k) => attrs
-                    .get(k)
-                    .map_or(k.clone(), |a| self.label(k, a).to_string()),
-            })
-            .collect();
-        html! {
-            " " span class="chip warn" data-missing=(what.len()) { (self.t("kernel.students.missing_badge")) }
-            " " span class="muted" { (what.join(", ")) }
-        }
     }
 
     /// One Channel's Link: ● active, ◐ unreachable, ○ none, then the

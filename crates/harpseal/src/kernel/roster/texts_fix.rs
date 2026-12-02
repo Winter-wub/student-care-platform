@@ -191,11 +191,6 @@ pub(crate) const DEFAULTS: &[E] = th_en![
         "Add the email in the next file, or on this Student's page"
     ),
     (
-        "kernel.roster.fix_missing_required",
-        "ใส่ค่าในช่องนี้แล้วอัปโหลดใหม่ หรือเพิ่มที่หน้าของนักศึกษาคนนี้หลังนำเข้า",
-        "Fill in this cell and upload again, or add it on this Student's page after the import"
-    ),
-    (
         "kernel.roster.fix_invalid_email",
         "แก้อีเมลในไฟล์ครั้งหน้า หรือแก้ที่หน้าของนักศึกษาคนนี้",
         "Correct the email in the next file, or on this Student's page"

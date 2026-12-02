@@ -37,7 +37,6 @@ pub(super) fn preview(v: &View<'_>, imp: &Import, wrong: bool, head: Option<&Hea
         (super::page_ignored::card(v, imp))
         (super::page_changes::leaving(v, imp, head))
         (super::skipped::card(v, &imp.counts.skipped))
-        (super::incomplete::card(v, imp))
         (problems::warnings_card(v, imp))
         @if v.staff.can(IMPORT) {
             @if allowed { (reach::typed_field(v, imp, wrong)) }

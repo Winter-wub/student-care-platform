@@ -13,6 +13,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 
 use super::list_bulk;
+use super::missing::Missing;
 use super::read::{self, Found};
 use super::view::{View, is_htmx};
 use crate::config::AttributeSpec;
@@ -123,7 +124,7 @@ fn results(v: &View<'_>, query: &str, missing: bool, found: &Found) -> Markup {
                         td data-label=(v.t("kernel.students.name")) {
                             a class="name" href=(format!("/admin/students/{}", r.id)) { (r.name) }
                             @if r.status == "left" { " " (v.status_chip(&r.status)) }
-                            (v.missing_badge(&r.missing))
+                            (missing_badge(v, &r.missing))
                         }
                         td class="code id" data-label=(v.t("kernel.students.code")) { (r.code) }
                         @for (k, a) in &attrs {
@@ -178,5 +179,28 @@ fn results(v: &View<'_>, query: &str, missing: bool, found: &Found) -> Markup {
                 }
             }
         }
+    }
+}
+
+/// The badge of a Student with missing data and what is missing; nothing
+/// for a complete Student.
+fn missing_badge(v: &View<'_>, missing: &[Missing]) -> Markup {
+    if missing.is_empty() {
+        return html! {};
+    }
+    let attrs = &v.s.config.roster.attributes;
+    let what: Vec<String> = missing
+        .iter()
+        .map(|m| match m {
+            Missing::NoEmail => v.t("kernel.students.missing_no_email"),
+            Missing::InvalidEmail => v.t("kernel.students.missing_bad_email"),
+            Missing::Attribute(k) => attrs
+                .get(k)
+                .map_or(k.clone(), |a| v.label(k, a).to_string()),
+        })
+        .collect();
+    html! {
+        " " span class="chip warn" data-missing=(what.len()) { (v.t("kernel.students.missing_badge")) }
+        " " span class="muted" { (what.join(", ")) }
     }
 }

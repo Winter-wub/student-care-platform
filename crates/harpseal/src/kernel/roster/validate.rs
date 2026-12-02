@@ -3,11 +3,8 @@
 //! problem is a warning when its class is one of
 //! `config::roster::WARNING_CLASSES` and the Deployment does not list it
 //! in `[roster] blocking` (#71): the row imports and the warning is shown
-//! in the preview. Missing data is such a warning: no email
-//! (`missing_email`) or a blank required attribute (`missing_required`,
-//! except where [`crate::config::RosterConfig::blank_refused`]).
-//! Pure: the `[roster]` mapping, `[student] id_pattern` and the emails of
-//! existing Students come in as arguments.
+//! in the preview. Pure: the `[roster]` mapping, `[student] id_pattern`
+//! and the emails of existing Students come in as arguments.
 //! Student codes follow the chat flow's rule (`id_pattern`, or 4 to 20
 //! letters, digits or `-` when unset), so every imported Student can Link.
 
@@ -231,16 +228,11 @@ pub(crate) fn validate_in(
                 Ok(None) if row.unreadable().any(|(h, _, _)| h == spec.column) => {
                     unknown.insert(key);
                 }
-                Ok(None) if spec.condition().is_some() => blank_conditional.push((key, spec)),
+                Ok(None) if spec.condition().is_some() => blank_conditional.push(spec),
                 // A blank optional cell is fine (#134); a Deployment that
                 // lists `empty_attribute` in `[roster] blocking` refuses it.
                 Ok(None) if roster.blocks("empty_attribute") => blanks.add(sheet, &spec.column, n),
                 Ok(None) => {}
-                // A blank required cell only warns: the row imports without
-                // it. The value stays known (absent) to the conditions.
-                Err(AttrError::Required) if !roster.blank_refused(key, spec) => {
-                    sink.class(row, &spec.column, "missing_required");
-                }
                 Err(e) => {
                     unknown.insert(key);
                     sink.bad(row, &spec.column, attr_reason(e));
@@ -249,14 +241,10 @@ pub(crate) fn validate_in(
         }
         // `optional_when` / `required_when`: a blank cell the row's other
         // value makes required.
-        for (key, spec) in blank_conditional {
+        for spec in blank_conditional {
             let decided = spec.condition().is_some_and(|(k, _)| !unknown.contains(k));
             if decided && spec.required_for(&attributes) {
-                if roster.blank_refused(key, spec) {
-                    sink.bad(row, &spec.column, "required_here");
-                } else {
-                    sink.class(row, &spec.column, "missing_required");
-                }
+                sink.bad(row, &spec.column, "required_here");
             } else if roster.blocks("empty_attribute") {
                 blanks.add(sheet, &spec.column, n);
             }

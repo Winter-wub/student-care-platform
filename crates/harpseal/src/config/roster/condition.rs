@@ -19,19 +19,16 @@
 //! required_when = { status = ["graduated"] }
 //! ```
 //!
-//! The roster import checks each row, only when the row's other value
-//! makes the blank cell required: an `optional_when` attribute then only
-//! warns (`missing_required`), a `required_when` one refuses the file (see
-//! [`RosterConfig::blank_refused`]).
-//! The Staff edit form checks it when either field changes, and the
-//! Students pages show a missing one. Nothing else reads the condition: the
+//! The roster import checks each row (a blank cell is refused only when
+//! the row's other value makes it required) and the Staff edit form checks
+//! it when either field changes. Nothing else reads the condition: the
 //! Audience filters and the Mini App see the values as stored.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value as Json};
 
-use super::{AttributeSpec, AttributeType, RosterConfig};
+use super::{AttributeSpec, AttributeType};
 use crate::message::Locale;
 
 impl AttributeSpec {
@@ -70,7 +67,7 @@ impl AttributeSpec {
     /// (the other attribute's label, then its values' labels).
     pub fn condition_text(
         &self,
-        roster: &RosterConfig,
+        roster: &super::RosterConfig,
         locale: &Locale,
         fallback: &Locale,
     ) -> Option<String> {
@@ -85,25 +82,6 @@ impl AttributeSpec {
             other.label_in(key, locale, fallback),
             shown.join(", ")
         ))
-    }
-}
-
-impl RosterConfig {
-    /// Whether a roster row refuses the file when the cell of attribute
-    /// `key` is blank and the row's Student needs a value
-    /// ([`AttributeSpec::required_for`]). Otherwise the row imports with a
-    /// `missing_required` warning. Refused:
-    ///
-    /// - `blocking` lists `missing_required` or `empty_attribute`;
-    /// - `key` is the attribute `left_when` reads: a blank cell would make
-    ///   a Student who is left active again;
-    /// - the attribute is `optional` with `required_when`: what the
-    ///   Deployment asks of some Students only stays strict.
-    pub fn blank_refused(&self, key: &str, spec: &AttributeSpec) -> bool {
-        self.blocks("missing_required")
-            || self.blocks("empty_attribute")
-            || self.left_when.contains_key(key)
-            || !spec.required_when.is_empty()
     }
 }
 

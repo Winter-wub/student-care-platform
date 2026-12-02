@@ -100,6 +100,10 @@ fn attribute_types_enums_and_required_values() {
         one(2, "เกรดเฉลี่ย", "not_number")
     );
     assert_eq!(
+        reasons("68010001,นก,,,,,1,\n"),
+        one(2, "หลักสูตร", "required")
+    );
+    assert_eq!(
         reasons("68010001,,,,,MSC,1,\n"),
         one(2, "ชื่อ-สกุล", "required")
     );
@@ -115,55 +119,8 @@ fn tags_locale_and_every_problem_is_listed() {
         reasons("68010001,นก,,ภาษาไทย,,MSC,1,\n"),
         one(2, "ภาษา", "bad_locale")
     );
-    // Bad id, no name, bad value; the blank year only warns.
     let all = reasons("x,,bad,,,MBA,,\n");
-    assert_eq!(all.len(), 3, "{all:?}");
-}
-
-/// `(row, column, reason)` of every warning of a file that imports.
-fn warned(v: &Valid) -> Vec<(usize, String, String)> {
-    v.warnings
-        .iter()
-        .map(|p| (p.row, p.column.clone(), p.reason.clone()))
-        .collect()
-}
-
-#[test]
-fn a_blank_required_cell_warns_and_the_row_imports_without_it() {
-    // A blank programme, and a lone `-` where the year goes.
-    let v = check(
-        "68010001,นก,s1@student.sealbay.example,,,,1,\n\
-         68010002,ปลา,s2@student.sealbay.example,,,MSC,-,\n",
-    )
-    .unwrap();
-    assert_eq!(v.records.len(), 2);
-    assert!(!v.records[0].fields.attributes.contains_key("programme"));
-    assert!(!v.records[1].fields.attributes.contains_key("year"));
-    assert_eq!(
-        warned(&v),
-        vec![
-            (2, "หลักสูตร".into(), "missing_required".into()),
-            (3, "ชั้นปี".into(), "missing_required".into()),
-        ]
-    );
-    assert_eq!(v.warnings[0].student, "68010001");
-}
-
-#[test]
-fn a_deployment_can_still_refuse_a_blank_required_cell() {
-    for class in ["missing_required", "empty_attribute"] {
-        let mut c = test_config();
-        c.roster.blocking = vec![class.into()];
-        let body = format!("{HEAD}68010001,นก,,,,MSC,,1.0\n");
-        let rows = parse(body.as_bytes(), "r.csv", &c.roster).unwrap();
-        let problems: Vec<_> = validate(&rows, &c)
-            .unwrap_err()
-            .into_iter()
-            .filter(|p| p.severity.is_blocking())
-            .map(|p| (p.column, p.reason))
-            .collect();
-        assert_eq!(problems, vec![("ชั้นปี".into(), "required".into())], "{class}");
-    }
+    assert_eq!(all.len(), 4, "{all:?}");
 }
 
 #[test]
@@ -271,25 +228,6 @@ required_when = { status = ["graduated"] }
 "#;
 
 #[test]
-fn a_blank_left_when_cell_is_refused() {
-    // A blank status would make a Student who is left active again.
-    let toml = CONDITIONAL.replace(
-        "[roster]\n",
-        "[roster]\nleft_when = { status = [\"graduated\"] }\n",
-    );
-    let c = crate::DeploymentConfig::from_toml(&toml).unwrap();
-    let body = "รหัส,ชื่อ,อีเมล,สถานะ,ชั้นปี,รุ่น\n68010001,นก,,,2,\n";
-    let rows = parse(body.as_bytes(), "r.csv", &c.roster).unwrap();
-    let problems: Vec<_> = validate(&rows, &c)
-        .unwrap_err()
-        .into_iter()
-        .filter(|p| p.severity.is_blocking())
-        .map(|p| (p.column, p.reason))
-        .collect();
-    assert_eq!(problems, vec![("สถานะ".into(), "required".into())]);
-}
-
-#[test]
 fn a_conditional_attribute_is_required_by_the_rows_other_value() {
     let head = "รหัส,ชื่อ,อีเมล,สถานะ,ชั้นปี,รุ่น\n";
     let v = check_conditional(&format!(
@@ -306,16 +244,6 @@ fn a_conditional_attribute_is_required_by_the_rows_other_value() {
         !g.contains_key("year"),
         "a graduate's blank year is stored as none"
     );
-    // A current Student's blank year only warns.
-    let v = check_conditional(&format!(
-        "{head}68010001,นก,n@student.sealbay.example,current,,\n"
-    ))
-    .unwrap();
-    assert_eq!(
-        warned(&v),
-        vec![(2, "ชั้นปี".into(), "missing_required".into())]
-    );
-    // A graduate's cohort (`required_when`) and a bad value still refuse.
     let problems: Vec<(usize, String, String)> = check_conditional(&format!(
         "{head}68010001,นก,,current,,\n68010002,ปลา,,graduated,,\n68010003,หอย,,bad,,\n"
     ))
@@ -327,6 +255,7 @@ fn a_conditional_attribute_is_required_by_the_rows_other_value() {
     assert_eq!(
         problems,
         vec![
+            (2, "ชั้นปี".into(), "required_here".into()),
             (3, "รุ่น".into(), "required_here".into()),
             // A refused status decides nothing: only its own problem.
             (4, "สถานะ".into(), "not_in_list".into()),
