@@ -115,21 +115,18 @@
 .sd-mail .sd-mail-body p { margin: 0 0 12px; }
 .sd-mail .sd-mail-foot { font-size: .8125rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 0 !important; }
 
-/* Entry points, one per variant */
+/* Entry point: a button in the top bar */
 .sd-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: #c62828; color: #fff; font-size: .75rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.nav a .sd-count { margin-left: auto; }
-.menu > summary .sd-count { margin-left: auto; }
 header.bar a.sd-top { color: var(--brand-text); }
 .sd-top { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 0 14px; margin-left: auto; margin-right: 8px; border-radius: 10px; background: #fff; color: var(--brand-text); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .sd-top .sd-short { display: none; }
-.sd-fab { position: fixed; right: 16px; bottom: 76px; z-index: 39; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--brand-text); border: 1px solid var(--brand-text); font-weight: 600; text-decoration: none; }
 @media (max-width: 639px) {
   .sd-top .sd-long { display: none; }
   .sd-top .sd-short { display: inline; }
   .sd-top { padding: 0 10px; gap: 6px; margin-right: 0; }
-  body.sd-entry-b header.bar .brand span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .8125rem; line-height: 1.4; }
-  body.sd-entry-b header.bar { gap: 8px; }
-  body.sd-entry-b header.bar .who { flex: none; }
+  body.office header.bar .brand span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .8125rem; line-height: 1.4; }
+  body.office header.bar { gap: 8px; }
+  body.office header.bar .who { flex: none; }
 }
 
 /* The prototype's own controls: deliberately not part of the design. */

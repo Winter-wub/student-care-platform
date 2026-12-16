@@ -2,9 +2,9 @@
 // memory, every name and date is invented (Seal Bay University), and a
 // reload forgets whatever was typed.
 //
-//   #s=<screen>&e=<a|b|c>&t=<in|out>&bar=0
+//   #s=<screen>&t=<in|out>&bar=0
 //
-// s: screen (see SCREENS), e: entry point variant, t: filed inside or
+// s: screen (see SCREENS), t: filed inside or
 // outside working hours, bar=0: hide the dark prototype bar (screenshots).
 
 const SCREENS = {
@@ -16,26 +16,25 @@ const SCREENS = {
   'new-filled': 'ฟอร์มที่กรอกแล้ว',
   'new-errors': 'ฟอร์มที่ส่งไม่ได้',
   sent: 'ส่งแล้ว',
-  waiting: 'เรื่อง: รอทีมดูแลตอบ',
+  waiting: 'เรื่อง: รอทีมพัฒนาตอบ',
   answered: 'เรื่อง: รอคุณตอบ',
+  'answered-file': 'เรื่อง: ตอบกลับ เลือกไฟล์แล้ว',
   resolved: 'เรื่อง: แก้ไขแล้ว + ให้คะแนน',
   rated: 'เรื่อง: ให้คะแนนแล้ว',
   email: 'อีเมลที่ได้รับ',
 };
-const ENTRIES = { a: 'A ในเมนู', b: 'B บนแถบบน', c: 'C ปุ่มลอย' };
 
 const read = () => {
   const q = new URLSearchParams(location.hash.slice(1));
   return {
     s: SCREENS[q.get('s')] ? q.get('s') : 'home',
-    e: ENTRIES[q.get('e')] ? q.get('e') : 'a',
     t: q.get('t') === 'out' ? 'out' : 'in',
     bar: q.get('bar') !== '0',
   };
 };
 const href = (patch) => {
   const n = { ...read(), ...patch };
-  return `#s=${n.s}&e=${n.e}&t=${n.t}` + (n.bar ? '' : '&bar=0');
+  return `#s=${n.s}&t=${n.t}` + (n.bar ? '' : '&bar=0');
 };
 const go = (patch) => { location.hash = href(patch); };
 
@@ -76,10 +75,10 @@ const WHEN = {
 const HOURS = 'เวลาให้บริการ: จันทร์–ศุกร์ 10:00–17:00 น. (เว้นวันหยุด)';
 const TITLE = 'นำเข้ารายชื่อนักศึกษาไม่ได้';
 const BODY = 'อัปโหลดไฟล์รายชื่อเทอม 2 แล้วขึ้นว่าไม่พบคอลัมน์ student_id ทั้งที่ในไฟล์มีคอลัมน์รหัสนักศึกษาอยู่\nลองทำตามคู่มือหน้านี้แล้ว https://help.sealbay.example/roster';
-const WARNING = 'ถ้ามีข้อมูลนักศึกษา กรุณาปิดหรือลบส่วนที่ไม่เกี่ยวกับปัญหาก่อนส่ง และอย่าแนบไฟล์ทะเบียนนักศึกษาทั้งไฟล์ ทีมดูแลระบบจะเห็นทุกอย่างที่ส่ง';
+const WARNING = 'ถ้ามีข้อมูลนักศึกษา กรุณาปิดหรือลบส่วนที่ไม่เกี่ยวกับปัญหาก่อนส่ง และอย่าแนบไฟล์ทะเบียนนักศึกษาทั้งไฟล์ ทีมพัฒนาระบบจะเห็นทุกอย่างที่ส่ง';
 
 const chip = {
-  team: '<span class="chip">รอทีมดูแลตอบ</span>',
+  team: '<span class="chip">รอทีมพัฒนาตอบ</span>',
   you: '<span class="chip warn">รอคุณตอบ</span>',
   done: '<span class="chip ok">แก้ไขแล้ว</span>',
 };
@@ -110,7 +109,7 @@ function fileRow(f, action) {
 function filePicker(withLabel) {
   return `
     ${withLabel ? '<span class="sd-label" id="files-label" style="display:block;font-weight:600;margin-bottom:8px">รูปหรือไฟล์ประกอบ <span class="sd-opt">(ไม่บังคับ)</span></span>' : ''}
-    <p class="sd-warn">${WARNING}</p>
+    <p class="sd-warn" id="file-warn" ${withLabel ? 'data-always' : picked.length ? '' : 'hidden'}>${WARNING}</p>
     <ul class="sd-files" id="picked">${picked.map((f) => fileRow(f, 'remove')).join('')}</ul>
     <input type="file" id="file-input" multiple hidden>
     <button type="button" class="secondary" id="pick">เลือกรูปหรือไฟล์</button>
@@ -141,7 +140,7 @@ const OTHERS = [
 function listScreen(s) {
   const head = `<div class="sd-head"><h1>แจ้งปัญหา / สอบถาม</h1><a class="btn" href="${href({ s: 'new' })}">แจ้งเรื่องใหม่</a></div>`;
   if (s === 'list-empty') {
-    return head + `<div class="card empty"><p>ใช้งานติดตรงไหน หรือมีอะไรอยากถาม แจ้งทีมดูแลระบบได้ที่นี่ เรื่องที่แจ้งและคำตอบจะอยู่หน้านี้</p>
+    return head + `<div class="card empty"><p>ใช้งานติดตรงไหน หรือมีอะไรอยากถาม แจ้งทีมพัฒนาระบบได้ที่นี่ เรื่องที่แจ้งและคำตอบจะอยู่หน้านี้</p>
       <a class="btn" href="${href({ s: 'new' })}">แจ้งเรื่องแรก</a></div>`;
   }
   const all = s === 'list-all';
@@ -164,8 +163,8 @@ function formScreen(s, t) {
   ];
   const promise = t === 'out'
     ? `<div class="sd-promise off"><p><b>ตอนนี้อยู่นอกเวลาให้บริการ ส่งเรื่องไว้ได้เลย</b></p>
-       <p>ทีมดูแลระบบจะตอบกลับภายใน <b>${WHEN.out.due}</b></p><p class="muted">${HOURS}</p></div>`
-    : `<div class="sd-promise"><p>ถ้าส่งตอนนี้ ทีมดูแลระบบจะตอบกลับภายใน <b>${WHEN.in.due}</b></p><p class="muted">${HOURS}</p></div>`;
+       <p>ทีมพัฒนาระบบจะตอบกลับภายใน <b>${WHEN.out.due}</b></p><p class="muted">${HOURS}</p></div>`
+    : `<div class="sd-promise"><p>ถ้าส่งตอนนี้ ทีมพัฒนาระบบจะตอบกลับภายใน <b>${WHEN.in.due}</b></p><p class="muted">${HOURS}</p></div>`;
   return `
   <a class="back" href="${href({ s: 'list' })}">← เรื่องทั้งหมด</a>
   <h1>แจ้งเรื่องใหม่</h1>
@@ -222,9 +221,9 @@ function sentScreen(t) {
     <h1>ได้รับเรื่องของคุณแล้ว</h1>
     <p class="sd-num">เรื่องที่ 12</p>
     ${t === 'out' ? '<p class="sd-off">ขณะนี้อยู่นอกเวลาให้บริการ เราจะเริ่มดูเรื่องของคุณในวันทำการถัดไป</p>' : ''}
-    <p class="sd-when">ทีมดูแลระบบจะตอบกลับภายใน<strong>${WHEN[t].due}</strong></p>
+    <p class="sd-when">ทีมพัฒนาระบบจะตอบกลับภายใน<strong>${WHEN[t].due}</strong></p>
     <p class="sd-note">${HOURS}</p>
-    <p class="sd-note">เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ และดูได้ที่เมนู “แจ้งปัญหา / สอบถาม”</p>
+    <p class="sd-note">เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ และดูได้ที่ปุ่ม “แจ้งปัญหา” ด้านบน</p>
     <p class="sd-note">เราให้บริการผ่านช่องทางนี้ ไม่มีบริการทางโทรศัพท์</p>
     <div class="actions"><a class="btn" href="${href({ s: 'waiting' })}">ดูเรื่องนี้</a><a class="btn secondary" href="${href({ s: 'home' })}">กลับไปทำงานต่อ</a></div>
   </div>`;
@@ -232,7 +231,7 @@ function sentScreen(t) {
 
 function msg({ team, at, text, image, files }) {
   return `<li class="sd-msg${team ? ' team' : ''}">
-    <div class="sd-who"><b>${team ? 'ทีมดูแลระบบ' : 'คุณ'}</b><time>${at}</time></div>
+    <div class="sd-who"><b>${team ? 'ทีมพัฒนาระบบ' : 'คุณ'}</b><time>${at}</time></div>
     ${text.split('\n').map((l) => `<p>${linkify(l)}</p>`).join('')}
     ${image ? `<img class="sd-img" src="${image}" alt="รูปที่ส่งมา">` : ''}
     ${files ? `<ul class="sd-files">${files.map((f) => fileRow(f, 'download')).join('')}</ul>` : ''}
@@ -265,7 +264,7 @@ function ratingCard(rated, score) {
       <p class="muted">ขอบคุณที่ให้คะแนน แก้ได้ถึง 23 ธ.ค.</p>
       <div class="actions"><a class="btn secondary" href="${href({ s: 'resolved' })}">แก้คะแนน</a></div></section>`;
   }
-  return `<form class="sd-rate" id="rate"><h2>ทีมดูแลระบบช่วยได้ดีแค่ไหน</h2>
+  return `<form class="sd-rate" id="rate"><h2>ทีมพัฒนาระบบช่วยได้ดีแค่ไหน</h2>
     <div class="sd-stars" role="group" aria-label="ให้คะแนน 1 ถึง 5 ดาว">
       ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${n} ดาว" aria-pressed="false">★</button>`).join('')}
     </div>
@@ -286,13 +285,13 @@ function threadScreen(s, t) {
     <div class="sd-meta">${chip[c]}<span>เรื่องที่ 12</span><span>ติดขัด</span><span>หน้า นำเข้ารายชื่อ</span></div>`;
   if (s === 'waiting') {
     return head('team') + `
-      <div class="sd-banner"><p>ทีมดูแลระบบจะตอบกลับภายใน <b>${WHEN[t].due}</b></p><p class="muted">${HOURS} เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ</p></div>
+      <div class="sd-banner"><p>ทีมพัฒนาระบบจะตอบกลับภายใน <b>${WHEN[t].due}</b></p><p class="muted">${HOURS} เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ</p></div>
       <ul class="sd-msgs" id="msgs">${msg(FIRST)}</ul>
       ${replyBox('เพิ่มเติมอะไรไหม', true)}</div>`;
   }
-  if (s === 'answered') {
+  if (s === 'answered' || s === 'answered-file') {
     return head('you') + `
-      <div class="sd-banner yours"><p><b>ทีมดูแลระบบตอบแล้ว ลองดูว่าแก้ได้ไหม</b></p><p>ถ้าไม่ได้ตอบกลับภายใน 23 ธ.ค. ระบบจะปิดเรื่องนี้ให้เอง</p></div>
+      <div class="sd-banner yours"><p><b>ทีมพัฒนาระบบตอบแล้ว ลองดูว่าแก้ได้ไหม</b></p><p>ถ้าไม่ได้ตอบกลับภายใน 23 ธ.ค. ระบบจะปิดเรื่องนี้ให้เอง</p></div>
       <ul class="sd-msgs" id="msgs">${msg(FIRST)}${msg(ANSWER)}</ul>
       ${replyBox('ตอบกลับ', true)}</div>`;
   }
@@ -300,14 +299,14 @@ function threadScreen(s, t) {
   return head('done') + `
     <div class="sd-banner ok"><p><b>เรื่องนี้แก้ไขแล้ว</b> เมื่อ 16 ธ.ค. 15:41</p></div>
     ${ratingCard(rated, myScore)}
-    <ul class="sd-msgs" id="msgs">${msg(FIRST)}${msg(ANSWER)}${msg(THANKS)}<li class="sd-event">ทีมดูแลระบบเปลี่ยนสถานะเป็น แก้ไขแล้ว · 16 ธ.ค. 15:41</li></ul>
+    <ul class="sd-msgs" id="msgs">${msg(FIRST)}${msg(ANSWER)}${msg(THANKS)}<li class="sd-event">ทีมพัฒนาระบบเปลี่ยนสถานะเป็น แก้ไขแล้ว · 16 ธ.ค. 15:41</li></ul>
     ${replyBox('ยังไม่หายใช่ไหม ตอบกลับได้เลย เรื่องนี้จะเปิดอีกครั้ง', false)}</div>`;
 }
 
 function emailScreen() {
   return `<h1>อีเมลตอนทีมตอบ</h1>
   <div class="sd-mail">
-    <header><b>ทีมดูแลระบบตอบเรื่องที่ 12 แล้ว</b>ถึง manee@sealbay.example</header>
+    <header><b>ทีมพัฒนาระบบตอบเรื่องที่ 12 แล้ว</b>ถึง manee@sealbay.example</header>
     <div class="sd-mail-body">
       <p>เรื่องที่ 12: ${TITLE}<br>สถานะ: รอคุณตอบ</p>
       <p><a class="btn" href="${href({ s: 'answered' })}">เปิดอ่านคำตอบ</a></p>
@@ -316,47 +315,27 @@ function emailScreen() {
   </div>`;
 }
 
-// ---------------------------------------------------------- entry points
+// ----------------------------------------------------------- entry point
 
 function drawEntry(st) {
-  document.querySelectorAll('[data-entry]').forEach((n) => n.remove());
-  document.body.classList.toggle('sd-entry-b', st.e === 'b');
+  document.querySelector('.sd-top')?.remove();
   const inDesk = st.s !== 'home';
   // Opening or rating the answered request clears its unread count.
   const unread = ['home', 'list', 'new', 'new-filled', 'new-errors'].includes(st.s) ? 1 : 0;
   const count = unread ? `<span class="sd-count" aria-label="มีคำตอบใหม่ ${unread} เรื่อง">${unread}</span>` : '';
-  const to = href({ s: 'list' });
+  // The desk has no row in the menu, so no row is current on its pages.
   const home = document.querySelector('.nav a[data-home]');
-  if (inDesk && st.e === 'a') home.removeAttribute('aria-current');
+  if (inDesk) home.removeAttribute('aria-current');
   else home.setAttribute('aria-current', 'page');
-  document.querySelector('.menu-here').textContent = inDesk ? 'แจ้งปัญหา / สอบถาม' : 'หน้าหลัก';
-  if (st.e === 'a') {
-    const li = document.createElement('li');
-    li.dataset.entry = '';
-    li.innerHTML = `<a href="${to}" ${inDesk ? 'aria-current="page"' : ''}>${BUOY}<span class="nav-label">แจ้งปัญหา / สอบถาม</span>${inDesk ? '' : count}</a>`;
-    document.querySelector('#nav-daily').nextElementSibling.append(li);
-    if (count) {
-      const b = document.createElement('span');
-      b.dataset.entry = '';
-      b.innerHTML = count;
-      b.style.marginLeft = 'auto';
-      document.querySelector('.menu > summary').append(b);
-    }
-  } else if (st.e === 'b') {
-    const a = document.createElement('a');
-    a.dataset.entry = '';
-    a.className = 'sd-top';
-    a.href = to;
-    a.innerHTML = `${BUOY}<span class="sd-long">แจ้งปัญหา / สอบถาม</span><span class="sd-short">แจ้งปัญหา</span>${count}`;
-    document.querySelector('header.bar .who').before(a);
-  } else {
-    const a = document.createElement('a');
-    a.dataset.entry = '';
-    a.className = 'sd-fab';
-    a.href = to;
-    a.innerHTML = `${BUOY}<span>แจ้งปัญหา / สอบถาม</span>${count}`;
-    document.body.append(a);
-  }
+  const here = document.querySelector('.menu-here');
+  here.hidden = inDesk;
+  here.textContent = inDesk ? '' : 'หน้าหลัก';
+  const a = document.createElement('a');
+  a.className = 'sd-top';
+  a.href = href({ s: 'list' });
+  if (inDesk) a.setAttribute('aria-current', 'page');
+  a.innerHTML = `${BUOY}<span class="sd-long">แจ้งปัญหา / สอบถาม</span><span class="sd-short">แจ้งปัญหา</span>${count}`;
+  document.querySelector('header.bar .who').before(a);
 }
 
 // ------------------------------------------------------- prototype's bar
@@ -369,27 +348,13 @@ function drawBar(st) {
   if (matchMedia('(max-width: 639px)').matches && !window.barOpen) bar.dataset.min = '';
   bar.innerHTML = `<button type="button" class="proto-toggle" title="ย่อ/ขยาย"><b>PROTO</b></button>
     <select aria-label="หน้าจอ" data-k="s">${Object.entries(SCREENS).map(([k, v]) => `<option value="${k}" ${k === st.s ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    <select aria-label="เวลา" data-k="t"><option value="in" ${st.t === 'in' ? 'selected' : ''}>ในเวลา</option><option value="out" ${st.t === 'out' ? 'selected' : ''}>นอกเวลา</option></select>
-    <button type="button" data-step="-1" aria-label="แบบก่อนหน้า">←</button><span>ปุ่มเข้า ${ENTRIES[st.e]}</span><button type="button" data-step="1" aria-label="แบบถัดไป">→</button>`;
+    <select aria-label="เวลา" data-k="t"><option value="in" ${st.t === 'in' ? 'selected' : ''}>ในเวลา</option><option value="out" ${st.t === 'out' ? 'selected' : ''}>นอกเวลา</option></select>`;
   bar.addEventListener('change', (ev) => go({ [ev.target.dataset.k]: ev.target.value }));
   bar.addEventListener('click', (ev) => {
-    const b = ev.target.closest('button');
-    if (b?.dataset.step) cycle(Number(b.dataset.step));
-    if (b?.classList.contains('proto-toggle')) {
-      window.barOpen = bar.toggleAttribute('data-min') === false;
-    }
+    if (ev.target.closest('.proto-toggle')) window.barOpen = bar.toggleAttribute('data-min') === false;
   });
   document.body.append(bar);
 }
-const cycle = (d) => {
-  const keys = Object.keys(ENTRIES);
-  go({ e: keys[(keys.indexOf(read().e) + d + keys.length) % keys.length] });
-};
-addEventListener('keydown', (ev) => {
-  if (ev.target.closest('input, textarea, select, [contenteditable]')) return;
-  if (ev.key === 'ArrowLeft') cycle(-1);
-  if (ev.key === 'ArrowRight') cycle(1);
-});
 
 // ----------------------------------------------------------- interaction
 
@@ -401,6 +366,8 @@ function addFiles(list) {
 }
 function drawPicked() {
   document.querySelector('#picked').innerHTML = picked.map((f) => fileRow(f, 'remove')).join('');
+  const warn = document.querySelector('#file-warn');
+  warn.hidden = !('always' in warn.dataset) && !picked.length;
   const total = picked.reduce((n, f) => n + f.size, 0);
   document.querySelector('#file-note').textContent =
     picked.length > 5 ? 'ส่งได้ครั้งละ 5 ไฟล์ เอาออกก่อนแล้วค่อยส่ง'
@@ -462,7 +429,7 @@ main.addEventListener('submit', (ev) => {
     const meta = document.querySelector('.sd-meta .chip');
     meta.outerHTML = chip.team;
     const banner = document.querySelector('.sd-banner');
-    if (read().s !== 'waiting') { banner.className = 'sd-banner'; banner.innerHTML = '<p>ส่งแล้ว รอทีมดูแลระบบตอบ เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ</p>'; }
+    if (read().s !== 'waiting') { banner.className = 'sd-banner'; banner.innerHTML = '<p>ส่งแล้ว รอทีมพัฒนาระบบตอบ เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ</p>'; }
     document.querySelector('.sd-rate')?.remove();
   }
   if (id === 'rate') {
@@ -475,7 +442,8 @@ main.addEventListener('submit', (ev) => {
 const homeHtml = main.innerHTML;
 function render() {
   const st = read();
-  picked = ['new-filled'].includes(st.s) ? SAMPLE()
+  picked = st.s === 'new-filled' ? SAMPLE()
+    : st.s === 'answered-file' ? SAMPLE().slice(0, 1)
     : st.s === 'new-errors' ? [...SAMPLE(), { name: 'บันทึกหน้าจอ.mp4', size: 34e6 }, { name: 'ตัวช่วยนำเข้า.exe', size: 2.1e6 }]
     : [];
   window.starred = false;

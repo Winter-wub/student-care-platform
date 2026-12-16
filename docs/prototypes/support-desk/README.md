@@ -10,14 +10,16 @@ open docs/prototypes/support-desk/index.html
 
 No build and no server. The page is the real back-office shell, captured from `just run`, with the real stylesheets linked from `crates/harpseal/src/`, so it has to stay inside a checkout of this repo.
 
-The dark **PROTO** bar at the bottom is not part of the design. It switches the screen, inside or outside working hours, and the three places the entry point could sit (also `←` / `→`). The same state is in the URL: `#s=answered&e=b&t=out`.
+The dark **PROTO** bar at the bottom is not part of the design. It switches the screen, and inside or outside working hours. The same state is in the URL: `#s=answered&t=out`.
+
+This is the version after the owner's answers on #210: entry point in the top bar, three urgency levels with one reply-time promise, the team called ทีมพัฒนาระบบ, and the Student data warning on a reply only once a file is picked. The three entry points that were compared are in commit `5ff2959`.
 
 ## Try this
 
-1. แจ้งปัญหา / สอบถาม in the menu → แจ้งเรื่องใหม่ → pick a file or paste an image → ส่งเรื่อง
+1. แจ้งปัญหา / สอบถาม in the top bar → แจ้งเรื่องใหม่ → pick a file or paste an image → ส่งเรื่อง
 2. ดูเรื่องนี้ → write a reply → ส่งข้อความ
 3. Switch the screen to "รอคุณตอบ" → ปัญหานี้แก้แล้ว ปิดเรื่อง → give stars → ส่งคะแนน
-4. Reply on the resolved request: it goes back to รอทีมดูแลตอบ
+4. Reply on the resolved request: it goes back to รอทีมพัฒนาตอบ
 
 ## Screenshots
 
@@ -25,9 +27,7 @@ Desktop is 1280 px wide, phone is 390 px. All in [`screenshots/`](screenshots/).
 
 | Screen | Desktop | Phone |
 |---|---|---|
-| Entry A: in the menu, with unread count | [desktop](screenshots/01-entry-a-menu-desktop.png) | [closed](screenshots/01-entry-a-menu-phone.png), [open](screenshots/01-entry-a-menu-open-phone.png) |
-| Entry B: in the top bar | [desktop](screenshots/02-entry-b-top-bar-desktop.png) | [phone](screenshots/02-entry-b-top-bar-phone.png) |
-| Entry C: floating, above the Assistant | [desktop](screenshots/03-entry-c-floating-desktop.png) | [phone](screenshots/03-entry-c-floating-phone.png) |
+| Entry point: in the top bar, with unread count | [desktop](screenshots/01-entry-top-bar-desktop.png) | [phone](screenshots/01-entry-top-bar-phone.png) |
 | My requests | [desktop](screenshots/04-list-desktop.png) | [phone](screenshots/04-list-phone.png) |
 | All requests (Administrator) | [desktop](screenshots/05-list-administrator-desktop.png) | [phone](screenshots/05-list-administrator-phone.png) |
 | No requests yet | [desktop](screenshots/06-list-empty-desktop.png) | [phone](screenshots/06-list-empty-phone.png) |
@@ -37,8 +37,9 @@ Desktop is 1280 px wide, phone is 390 px. All in [`screenshots/`](screenshots/).
 | New request, cannot send yet | [desktop](screenshots/10-form-errors-desktop.png) | [phone](screenshots/10-form-errors-phone.png) |
 | Received, inside working hours | [desktop](screenshots/11-sent-in-hours-desktop.png) | [phone](screenshots/11-sent-in-hours-phone.png) |
 | Received, outside working hours | [desktop](screenshots/12-sent-out-of-hours-desktop.png) | [phone](screenshots/12-sent-out-of-hours-phone.png) |
-| Request: รอทีมดูแลตอบ | [desktop](screenshots/13-thread-waiting-for-team-desktop.png) | [phone](screenshots/13-thread-waiting-for-team-phone.png) |
+| Request: รอทีมพัฒนาตอบ | [desktop](screenshots/13-thread-waiting-for-team-desktop.png) | [phone](screenshots/13-thread-waiting-for-team-phone.png) |
 | Request: รอคุณตอบ | [desktop](screenshots/14-thread-team-answered-desktop.png) | [phone](screenshots/14-thread-team-answered-phone.png) |
+| Replying, a file picked: the warning appears | [desktop](screenshots/14b-thread-reply-file-picked-desktop.png) | [phone](screenshots/14b-thread-reply-file-picked-phone.png) |
 | Request: แก้ไขแล้ว, asking for a rating | [desktop](screenshots/15-thread-resolved-rate-desktop.png) | [phone](screenshots/15-thread-resolved-rate-phone.png) |
 | Request: rated | [desktop](screenshots/16-thread-rated-desktop.png) | [phone](screenshots/16-thread-rated-phone.png) |
 | Email: the team answered, link only | [desktop](screenshots/17-email-desktop.png) | [phone](screenshots/17-email-phone.png) |
