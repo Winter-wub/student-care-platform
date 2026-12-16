@@ -21,7 +21,6 @@ const SCREENS = {
   'answered-file': 'เรื่อง: ตอบกลับ เลือกไฟล์แล้ว',
   resolved: 'เรื่อง: แก้ไขแล้ว + ให้คะแนน',
   rated: 'เรื่อง: ให้คะแนนแล้ว',
-  email: 'อีเมลที่ได้รับ',
 };
 
 const read = () => {
@@ -223,7 +222,7 @@ function sentScreen(t) {
     ${t === 'out' ? '<p class="sd-off">ขณะนี้อยู่นอกเวลาให้บริการ เราจะเริ่มดูเรื่องของคุณในวันทำการถัดไป</p>' : ''}
     <p class="sd-when">ทีมพัฒนาระบบจะตอบกลับภายใน<strong>${WHEN[t].due}</strong></p>
     <p class="sd-note">${HOURS}</p>
-    <p class="sd-note">เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ และดูได้ที่ปุ่ม “แจ้งปัญหา” ด้านบน</p>
+    <p class="sd-note">ดูคำตอบได้ที่ปุ่ม “แจ้งปัญหา” ด้านบน</p>
     <p class="sd-note">เราให้บริการผ่านช่องทางนี้ ไม่มีบริการทางโทรศัพท์</p>
     <div class="actions"><a class="btn" href="${href({ s: 'waiting' })}">ดูเรื่องนี้</a><a class="btn secondary" href="${href({ s: 'home' })}">กลับไปทำงานต่อ</a></div>
   </div>`;
@@ -285,13 +284,13 @@ function threadScreen(s, t) {
     <div class="sd-meta">${chip[c]}<span>เรื่องที่ 12</span><span>ติดขัด</span><span>หน้า นำเข้ารายชื่อ</span></div>`;
   if (s === 'waiting') {
     return head('team') + `
-      <div class="sd-banner"><p>ทีมพัฒนาระบบจะตอบกลับภายใน <b>${WHEN[t].due}</b></p><p class="muted">${HOURS} เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ</p></div>
+      <div class="sd-banner"><p>ทีมพัฒนาระบบจะตอบกลับภายใน <b>${WHEN[t].due}</b></p><p class="muted">${HOURS}</p></div>
       <ul class="sd-msgs" id="msgs">${msg(FIRST)}</ul>
       ${replyBox('เพิ่มเติมอะไรไหม', true)}</div>`;
   }
   if (s === 'answered' || s === 'answered-file') {
     return head('you') + `
-      <div class="sd-banner yours"><p><b>ทีมพัฒนาระบบตอบแล้ว ลองดูว่าแก้ได้ไหม</b></p><p>ถ้าไม่ได้ตอบกลับภายใน 23 ธ.ค. ระบบจะปิดเรื่องนี้ให้เอง</p></div>
+      <div class="sd-banner yours"><p><b>ทีมพัฒนาระบบตอบแล้ว ลองดูว่าแก้ได้ไหม</b></p></div>
       <ul class="sd-msgs" id="msgs">${msg(FIRST)}${msg(ANSWER)}</ul>
       ${replyBox('ตอบกลับ', true)}</div>`;
   }
@@ -301,18 +300,6 @@ function threadScreen(s, t) {
     ${ratingCard(rated, myScore)}
     <ul class="sd-msgs" id="msgs">${msg(FIRST)}${msg(ANSWER)}${msg(THANKS)}<li class="sd-event">ทีมพัฒนาระบบเปลี่ยนสถานะเป็น แก้ไขแล้ว · 16 ธ.ค. 15:41</li></ul>
     ${replyBox('ยังไม่หายใช่ไหม ตอบกลับได้เลย เรื่องนี้จะเปิดอีกครั้ง', false)}</div>`;
-}
-
-function emailScreen() {
-  return `<h1>อีเมลตอนทีมตอบ</h1>
-  <div class="sd-mail">
-    <header><b>ทีมพัฒนาระบบตอบเรื่องที่ 12 แล้ว</b>ถึง manee@sealbay.example</header>
-    <div class="sd-mail-body">
-      <p>เรื่องที่ 12: ${TITLE}<br>สถานะ: รอคุณตอบ</p>
-      <p><a class="btn" href="${href({ s: 'answered' })}">เปิดอ่านคำตอบ</a></p>
-      <p class="sd-mail-foot">กรุณาตอบกลับในระบบหลังบ้าน อีเมลนี้ไม่รับข้อความตอบกลับ</p>
-    </div>
-  </div>`;
 }
 
 // ----------------------------------------------------------- entry point
@@ -429,7 +416,7 @@ main.addEventListener('submit', (ev) => {
     const meta = document.querySelector('.sd-meta .chip');
     meta.outerHTML = chip.team;
     const banner = document.querySelector('.sd-banner');
-    if (read().s !== 'waiting') { banner.className = 'sd-banner'; banner.innerHTML = '<p>ส่งแล้ว รอทีมพัฒนาระบบตอบ เมื่อมีคำตอบ เราจะส่งอีเมลแจ้งคุณ</p>'; }
+    if (read().s !== 'waiting') { banner.className = 'sd-banner'; banner.innerHTML = '<p>ส่งแล้ว รอทีมพัฒนาระบบตอบ</p>'; }
     document.querySelector('.sd-rate')?.remove();
   }
   if (id === 'rate') {
@@ -452,7 +439,6 @@ function render() {
     : st.s.startsWith('list') ? listScreen(st.s)
     : st.s.startsWith('new') ? formScreen(st.s, st.t)
     : st.s === 'sent' ? sentScreen(st.t)
-    : st.s === 'email' ? emailScreen()
     : threadScreen(st.s, st.t);
   if (st.s === 'rated' && !myComment) main.querySelector('.sd-rate p + p')?.remove();
   document.querySelector('.as-dock').open = false;

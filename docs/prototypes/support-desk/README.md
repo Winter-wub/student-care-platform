@@ -14,6 +14,8 @@ The dark **PROTO** bar at the bottom is not part of the design. It switches the 
 
 This is the version after the owner's answers on #210: entry point in the top bar, three urgency levels with one reply-time promise, the team called ทีมพัฒนาระบบ, and the Student data warning on a reply only once a file is picked. The three entry points that were compared are in commit `5ff2959`.
 
+It also follows two decisions of 17 Dec 2026: the desk sends no email (#227), and a support request never closes by itself (#230).
+
 ## Try this
 
 1. แจ้งปัญหา / สอบถาม in the top bar → แจ้งเรื่องใหม่ → pick a file or paste an image → ส่งเรื่อง
@@ -42,7 +44,6 @@ Desktop is 1280 px wide, phone is 390 px. All in [`screenshots/`](screenshots/).
 | Replying, a file picked: the warning appears | [desktop](screenshots/14b-thread-reply-file-picked-desktop.png) | [phone](screenshots/14b-thread-reply-file-picked-phone.png) |
 | Request: แก้ไขแล้ว, asking for a rating | [desktop](screenshots/15-thread-resolved-rate-desktop.png) | [phone](screenshots/15-thread-resolved-rate-phone.png) |
 | Request: rated | [desktop](screenshots/16-thread-rated-desktop.png) | [phone](screenshots/16-thread-rated-phone.png) |
-| Email: the team answered, link only | [desktop](screenshots/17-email-desktop.png) | [phone](screenshots/17-email-phone.png) |
 
 ## What is faked
 
@@ -52,4 +53,4 @@ Desktop is 1280 px wide, phone is 390 px. All in [`screenshots/`](screenshots/).
 
 ## Not prototyped
 
-Deleting a file after it was sent, a file removed after 90 days, a message that fails to send, the received / status changed / resolved emails, and the support address on the sign-in page (#208).
+Deleting a file after it was sent, a message that fails to send, the apology shown once the reply-by time has passed (#224), a request marked งานเพิ่มเติม (#219), and the support address on the sign-in page (#208).

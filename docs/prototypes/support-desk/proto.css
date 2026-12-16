@@ -107,14 +107,6 @@
 .sd-ack .sd-note + .sd-note { margin-top: 6px; }
 .sd-ack .actions { margin-top: 20px; }
 
-/* Email preview */
-.sd-mail { max-width: 560px; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.sd-mail header { padding: 12px 16px; border-bottom: 1px solid var(--line); background: #f4f6f8; font-size: .875rem; }
-.sd-mail header b { display: block; font-size: 1rem; }
-.sd-mail .sd-mail-body { padding: 16px; }
-.sd-mail .sd-mail-body p { margin: 0 0 12px; }
-.sd-mail .sd-mail-foot { font-size: .8125rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 0 !important; }
-
 /* Entry point: a button in the top bar */
 .sd-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: #c62828; color: #fff; font-size: .75rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 header.bar a.sd-top { color: var(--brand-text); }
