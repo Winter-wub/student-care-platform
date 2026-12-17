@@ -121,6 +121,7 @@ pub use module::{
     DEFAULT_BUDGET, MAX_NOTIFY, Notice, Notified, NotifyDefer, NotifyFailure, NotifyOutcome,
     NotifyReport, NotifySkip, NotifyTo,
 };
+pub use module::{TopBarLink, TopBarSource};
 pub use port_types::{Email, ExecResult, Rows, Statement, Value};
 pub use ports::{Clock, Db, EmailSender, FileStore, HttpClient, Random, Services};
 pub use render::RenderCx;

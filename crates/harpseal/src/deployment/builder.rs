@@ -138,6 +138,7 @@ impl DeploymentBuilder {
         nav.extend(crate::kernel::admin::settings_nav(&collected.settings));
         let nav = checks::nav_items(nav);
         let status = checks::status_cards(collected.status, &collected.permissions, &catalog)?;
+        let top_bar = checks::top_bar(collected.top_bar, &collected.permissions)?;
         let public: Vec<_> = collected.public.iter().map(|(m, p, _)| (*m, *p)).collect();
         let app_links = crate::kernel::app::check_links(collected.app_links, &public, &catalog)?;
         let mut menu: Vec<MenuEntrySpec> = collected.menu.into_iter().map(|(_, e)| e).collect();
@@ -168,6 +169,8 @@ impl DeploymentBuilder {
                 public: collected.public,
                 nav,
                 status,
+                top_bar,
+                left_out: collected.left_out,
                 app_links,
                 settings: collected.settings.into(),
                 assistant: collected.assistant,
@@ -199,6 +202,8 @@ struct Collected {
     app_links: Vec<(&'static str, crate::module::AppLinkSpec)>,
     settings: Vec<crate::module::SettingSpec>,
     status: Vec<(&'static str, crate::module::StatusSpec)>,
+    top_bar: Vec<(&'static str, crate::module::TopBarSpec)>,
+    left_out: Vec<&'static str>,
     assistant: crate::modules::assistant::Registered,
 }
 
@@ -222,6 +227,8 @@ impl Default for Collected {
             app_links: Vec::new(),
             settings: Vec::new(),
             status: Vec::new(),
+            top_bar: Vec::new(),
+            left_out: Vec::new(),
             assistant: Default::default(),
         }
     }
@@ -286,6 +293,12 @@ impl Collected {
         self.nav.extend(r.nav.into_iter().map(|n| (module, n)));
         self.status
             .extend(r.status.into_iter().map(|c| (module, c)));
+        self.top_bar
+            .extend(r.top_bar.into_iter().map(|l| (module, l)));
+        if r.left_out.contains(&"") {
+            return Err(BuildError::EmptyTablePrefix { module });
+        }
+        self.left_out.extend(r.left_out);
         self.app_links
             .extend(r.app_links.into_iter().map(|l| (module, l)));
         crate::module::absorb_settings(&mut self.settings, r.settings)?;

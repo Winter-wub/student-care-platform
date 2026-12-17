@@ -44,6 +44,26 @@ pub(crate) fn skip_link(label: &str) -> Markup {
     html! { a class="skip" href=(format!("#{MAIN_ID}")) { (label) } }
 }
 
+/// The Modules' top-bar links (#240), between the brand and the sign-out
+/// form. The short label is drawn below 640 px.
+pub(crate) fn top_bar(links: &[crate::TopBarLink]) -> Markup {
+    html! {
+        @for l in links {
+            a class="bar-link" href=(l.href) {
+                @if let Some(short) = &l.short {
+                    span class="bar-long" { (l.label) }
+                    span class="bar-short" { (short) }
+                } @else {
+                    span { (l.label) }
+                }
+                @if l.count > 0 {
+                    " " span class="bar-count" { (l.count) }
+                }
+            }
+        }
+    }
+}
+
 /// Texts the navigation shows, in the Staff member's Locale.
 pub(crate) struct NavTexts {
     pub(crate) menu: String,

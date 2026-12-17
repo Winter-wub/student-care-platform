@@ -151,3 +151,23 @@ main:focus { outline: none; }
 .tech-body { padding: 0 var(--gutter) var(--gutter); border-top: 1px solid var(--line); }
 .tech-body > :first-child { margin-top: 12px; }
 .tech-body .card { border: 0; padding: 0; margin: 12px 0 0; }
+
+/* A Module's top-bar link (#240): a pill in the bar's ink, at least one
+   tap tall, with its count on the brand's ink. */
+.bar .bar-link {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--tap); padding: 0 var(--space-md);
+  border: 1px solid currentColor; border-radius: var(--radius-control);
+  font-size: .875rem; white-space: nowrap;
+}
+.bar-count {
+  min-width: 1.6em; padding: 0 6px; border-radius: 999px;
+  background: var(--brand-ink); color: var(--brand);
+  font-weight: 600; text-align: center;
+}
+.bar-short { display: none; }
+@media (max-width: 639px) {
+  .bar .bar-link { padding: 0 var(--space-sm); }
+  .bar-long { display: none; }
+  .bar-short { display: inline; }
+}

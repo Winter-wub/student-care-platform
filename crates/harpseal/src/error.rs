@@ -236,6 +236,20 @@ pub enum BuildError {
         /// The undeclared Permission id.
         permission: &'static str,
     },
+    /// A Module asked to leave every table out of "Download all data":
+    /// [`crate::ModuleRegistrar::leave_out_of_download_all`] with `""`.
+    EmptyTablePrefix {
+        /// The Module that asked.
+        module: &'static str,
+    },
+    /// A top-bar link ([`crate::ModuleRegistrar::top_bar_link`]) is shown
+    /// to holders of a Permission no Module declared.
+    UnguardedTopBarLink {
+        /// The Module that registered the link.
+        module: &'static str,
+        /// The undeclared Permission id.
+        permission: &'static str,
+    },
     /// A status card ([`crate::ModuleRegistrar::status_card`]) is shown to
     /// holders of a Permission no Module declared.
     UnguardedStatusCard {
@@ -354,6 +368,14 @@ impl core::fmt::Display for BuildError {
             BuildError::UnguardedRoute { module, permission } => write!(
                 f,
                 "module `{module}` guards a back-office route with unknown permission `{permission}`"
+            ),
+            BuildError::EmptyTablePrefix { module } => write!(
+                f,
+                "module `{module}` leaves tables out of \"Download all data\" with an empty prefix"
+            ),
+            BuildError::UnguardedTopBarLink { module, permission } => write!(
+                f,
+                "module `{module}` shows a top-bar link to unknown permission `{permission}`"
             ),
             BuildError::UnguardedStatusCard { module, permission } => write!(
                 f,

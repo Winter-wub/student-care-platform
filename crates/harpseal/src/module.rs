@@ -16,6 +16,7 @@ use crate::port_types::Statement;
 use crate::{Result, Services};
 
 mod access;
+mod download;
 mod kept;
 mod mini_app;
 mod notify;
@@ -23,6 +24,7 @@ mod setting_kind;
 mod setting_range;
 pub(crate) mod settings;
 mod status;
+mod top_bar;
 mod upload;
 mod upload_help;
 pub use kept::{CONFIRMED_KEEP_MS, KeptUpload, Uploads};
@@ -38,6 +40,8 @@ pub use settings::{MAX_LINE_CHARS, MAX_MULTILINE_CHARS, SettingKind, SettingValu
 pub(crate) use settings::{SettingSpec, absorb as absorb_settings, check as check_settings};
 pub(crate) use status::StatusSpec;
 pub use status::{CardState, NavGroup, StatusCard, StatusSource};
+pub use top_bar::{TopBarLink, TopBarSource};
+pub(crate) use top_bar::{TopBarSpec, links_for as top_bar_links_for};
 pub use upload::{MAX_UPLOAD_BYTES, SheetKind, SheetUpload, UPLOAD_KEEP_MS, UploadRejection};
 pub use upload_help::UploadColumn;
 pub(crate) use upload_help::{orphan_columns, template_path, template_route};
@@ -216,6 +220,8 @@ pub struct ModuleRegistrar {
     pub(crate) settings: Vec<SettingSpec>,
     /// Status cards on the `/admin` home (#123).
     pub(crate) status: Vec<StatusSpec>,
+    pub(crate) top_bar: Vec<TopBarSpec>,
+    pub(crate) left_out: Vec<&'static str>,
     /// Help articles and tools for the Assistant.
     pub(crate) assistant: crate::modules::assistant::Contrib,
 }
@@ -262,6 +268,8 @@ impl ModuleRegistrar {
             app_links: Vec::new(),
             settings: Vec::new(),
             status: Vec::new(),
+            top_bar: Vec::new(),
+            left_out: Vec::new(),
             assistant: Default::default(),
         }
     }
