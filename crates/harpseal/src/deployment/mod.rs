@@ -76,6 +76,8 @@ struct Registry {
     nav: Vec<crate::auth::NavItem>,
     /// Status cards on the `/admin` home, sorted (#123).
     status: Vec<crate::module::StatusSpec>,
+    top_bar: Vec<crate::module::TopBarSpec>,
+    left_out: Vec<&'static str>,
     /// Links on the Mini App home, sorted (#72).
     app_links: Vec<crate::kernel::app::AppLink>,
     /// Module settings, in registration order (#75).
@@ -243,6 +245,17 @@ impl Deployment {
     /// The `/admin` home's status cards, sorted (#123).
     pub(crate) fn status_cards(&self) -> &[crate::module::StatusSpec] {
         &self.registry.status
+    }
+
+    pub(crate) fn top_bar(&self) -> &[crate::module::TopBarSpec] {
+        &self.registry.top_bar
+    }
+
+    /// Whether "Download all data" leaves `table` out: an operational
+    /// Kernel table, or one under a Module's prefix (#240).
+    pub(crate) fn left_out_of_download_all(&self, table: &str) -> bool {
+        crate::backup::xlsx::OPERATIONAL.contains(&table)
+            || self.registry.left_out.iter().any(|p| table.starts_with(p))
     }
 
     /// What the Modules gave the Assistant.

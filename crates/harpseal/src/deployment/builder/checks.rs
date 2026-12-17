@@ -163,3 +163,17 @@ pub(super) fn status_cards(
     cards.sort_by_key(|c| c.order);
     Ok(cards)
 }
+
+/// Top-bar links (#240): each guarded by a declared Permission.
+pub(super) fn top_bar(
+    links: Vec<(&'static str, crate::module::TopBarSpec)>,
+    permissions: &[crate::manifest::Permission],
+) -> Result<Vec<crate::module::TopBarSpec>, BuildError> {
+    for (module, l) in &links {
+        if !permissions.iter().any(|p| p.id == l.permission) {
+            let permission = l.permission;
+            return Err(BuildError::UnguardedTopBarLink { module, permission });
+        }
+    }
+    Ok(links.into_iter().map(|(_, l)| l).collect())
+}

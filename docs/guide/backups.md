@@ -162,7 +162,11 @@ tables (the backup's table list) except the operational ones, with a header
 row, audited `data.export` with the tables and the columns left out. It is
 for reading, not for restoring. Left out by default, each still downloadable
 alone from the page's table list: `audit_log`, `inbound_event`, `job`,
-`outbound_message`, `rate_limit`. Every table has its own **Excel**
+`outbound_message`, `rate_limit`. A Module leaves its own tables out the
+same way, by prefix, with
+`ModuleRegistrar::leave_out_of_download_all("inbox_")` (#240): the
+nightly backup and the single-table download are unchanged. Every table has
+its own **Excel**
 download there (`/admin/backups/export/<table>`, same Permission, same
 audit). It is
 built in memory within the request (`rust_xlsxwriter` has no streaming

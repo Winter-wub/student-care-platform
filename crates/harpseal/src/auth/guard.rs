@@ -96,6 +96,8 @@ pub struct CurrentStaff {
     pub(crate) usage_month: Option<Arc<Vec<crate::kernel::usage::quota::ChannelMonth>>>,
     /// The Assistant's dock is shown on this page.
     pub(crate) assistant: bool,
+    /// The Modules' top-bar links of this page (#240).
+    pub(crate) top_bar: Arc<[crate::TopBarLink]>,
 }
 
 impl CurrentStaff {
@@ -257,7 +259,7 @@ async fn admit(cx: &AdminCx, gate: Gate, req: Request) -> Result<Admitted> {
     let assistant = renders_a_page(&req)
         && held(crate::modules::assistant::USE)
         && crate::modules::assistant::dock_on(state).await;
-    let staff = CurrentStaff {
+    let mut staff = CurrentStaff {
         id: live.staff_id,
         email: live.email,
         display_name: live.display_name,
@@ -273,6 +275,7 @@ async fn admit(cx: &AdminCx, gate: Gate, req: Request) -> Result<Admitted> {
         usage_banner,
         usage_month,
         assistant,
+        top_bar: Arc::new([]),
     };
     // Nothing above read the body. A pending password change and a missing
     // Permission answer without reading it (the handler never runs), so a
@@ -292,6 +295,9 @@ async fn admit(cx: &AdminCx, gate: Gate, req: Request) -> Result<Admitted> {
         }
         (req, Csrf::TooLarge) => return Ok(Err(too_large(state, &req, gate))),
     };
+    if renders_a_page(&req) && !staff.must_change_password {
+        staff.top_bar = crate::module::top_bar_links_for(state, &staff).await;
+    }
     let mut req = req;
     req.extensions_mut().insert(staff);
     if let Some(m) = gate.module {

@@ -11,7 +11,7 @@ use serde_json::json;
 use super::store::{self, Run};
 use super::{DOWNLOAD, KIND, human_bytes};
 use crate::audit::{self, Actor, RequestCtx};
-use crate::backup::xlsx::{self, OPERATIONAL, Selection};
+use crate::backup::xlsx::{self, Selection};
 use crate::kernel::admin::view::{View, enc};
 use crate::kernel::text::fill;
 use crate::port_types::{Statement, Value};
@@ -183,7 +183,7 @@ fn table_list(v: &View<'_>, tables: &[(String, u64, u64)]) -> Markup {
                         tr data-table=(name) {
                             td data-label=(v.t("kernel.backup.table")) {
                                 span class="code" { (name) }
-                                @if OPERATIONAL.contains(&name.as_str()) {
+                                @if v.s.deployment.left_out_of_download_all(name) {
                                     br; span class="muted" { (v.t("kernel.backup.not_in_all")) }
                                 }
                             }

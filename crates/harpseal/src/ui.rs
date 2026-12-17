@@ -86,7 +86,7 @@ pub const CSS: &str = concat!(
 );
 /// Bump the query string when the CSS changes (it is cached for a day).
 pub const CSS_PATH: &str = "/static/app.css";
-const CSS_HREF: &str = "/static/app.css?v=31";
+const CSS_HREF: &str = "/static/app.css?v=32";
 /// Pinned HTMX build on cdnjs.
 pub const HTMX_URL: &str = "https://cdnjs.cloudflare.com/ajax/libs/htmx/2.0.4/htmx.min.js";
 /// SRI hash of [`HTMX_URL`] (`openssl dgst -sha384 -binary | base64`).
@@ -239,6 +239,7 @@ pub fn back_office(s: &PageState, staff: &CurrentStaff, title: &str, body: Marku
         (shell::skip_link(&t("kernel.backoffice.skip")))
         header class="bar" {
             (brand_link(&brand, "/admin"))
+            (shell::top_bar(&staff.top_bar))
             form method="post" action="/admin/logout" class="who" {
                 (staff.csrf_field())
                 span class="who-email" { (staff.email) }

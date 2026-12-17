@@ -101,7 +101,8 @@ pub(crate) const OPERATIONAL: [&str; 5] = [
 /// Which tables a workbook holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Selection<'a> {
-    /// Every table but the [`OPERATIONAL`] ones: "Download all data".
+    /// Every table but the [`OPERATIONAL`] ones and those a Module leaves
+    /// out (#240): "Download all data".
     Default,
     /// Every table (the backup's list): for the page's table list.
     Every,
@@ -109,12 +110,12 @@ pub(crate) enum Selection<'a> {
     One(&'a str),
 }
 
-async fn selected(db: &dyn crate::Db, sel: Selection<'_>) -> Result<Vec<schema::Table>> {
-    let all = schema::tables(db).await?;
+async fn selected(d: &Deployment, sel: Selection<'_>) -> Result<Vec<schema::Table>> {
+    let all = schema::tables(d.services().db.as_ref()).await?;
     Ok(all
         .into_iter()
         .filter(|t| match sel {
-            Selection::Default => !OPERATIONAL.contains(&t.name.as_str()),
+            Selection::Default => !d.left_out_of_download_all(&t.name),
             Selection::Every => true,
             Selection::One(n) => t.name == n,
         })
@@ -126,7 +127,7 @@ async fn selected(db: &dyn crate::Db, sel: Selection<'_>) -> Result<Vec<schema::
 pub(crate) async fn sizes(d: &Deployment, sel: Selection<'_>) -> Result<Vec<(String, u64, u64)>> {
     let db = d.services().db.as_ref();
     let mut out = Vec::new();
-    for t in selected(db, sel).await? {
+    for t in selected(d, sel).await? {
         let kept = t
             .columns
             .iter()
@@ -143,7 +144,7 @@ pub(crate) async fn sizes(d: &Deployment, sel: Selection<'_>) -> Result<Vec<(Str
 pub(crate) async fn export(d: &Deployment, sel: Selection<'_>) -> Result<Export> {
     let db = d.services().db.as_ref();
     let now = d.services().now_ms();
-    let tables = selected(db, sel).await?;
+    let tables = selected(d, sel).await?;
     let mut book = Workbook::new();
     let bold = Format::new().set_bold();
     let mut names = Vec::with_capacity(tables.len());

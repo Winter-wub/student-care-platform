@@ -846,6 +846,31 @@ r.back_office_page("grades.import", "/grades", "grades.title", 60, get(page))
 
 Within a group, pages sort by their order (the Kernel uses 10 to 90).
 
+### A link in the top bar
+
+For the one or two things Staff should reach from any page, on a phone
+too, a Module puts a link in the bar between the institution's name and
+the sign-out button, with a count of what waits behind it:
+
+```rust
+r.top_bar_link("inbox.use", inbox_link);
+
+async fn inbox_link(s: AppState, staff: CurrentStaff) -> harpseal::Result<Option<TopBarLink>> {
+    let waiting = count_waiting(&s, &staff).await?; // one query
+    Ok(Some(
+        TopBarLink::new("/admin/inbox", "ข้อความถึงเรา")
+            .short_label("ข้อความ") // below 640 px
+            .count(waiting),        // 0 draws no badge
+    ))
+}
+```
+
+The source runs on every full-page `GET` of a Staff member holding the
+Permission, so keep it to one query. `Ok(None)` hides the link (a feature
+that is not switched on yet), and so does an `Err`: the page still
+renders. The link guards nothing: the page behind it is registered with
+its own Permission as usual.
+
 ### A status card on the home
 
 `/admin` is the term status page: one ledger of status cards, each a
